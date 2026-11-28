@@ -1,5 +1,5 @@
 import { Graph } from './graph';
-import { type Change, type ElementRef, elementKey } from './types';
+import { type Change, type ElementRef, type OsmElement, cloneElement, elementKey } from './types';
 
 export interface HistoryEntry {
   graph: Graph;
@@ -70,6 +70,19 @@ export class History {
     this.past.push({ graph: current.clone(), label: entry.label, at: Date.now() });
     this.emit();
     return entry.graph;
+  }
+
+  /**
+   * Adopt freshly downloaded server objects into the baseline *and* every undo/redo
+   * snapshot, so undoing an earlier edit never makes downloaded data look deleted.
+   */
+  adoptServerElements(elements: OsmElement[]): void {
+    const targets = [this.base, ...this.past.map((entry) => entry.graph), ...this.future.map((entry) => entry.graph)];
+    for (const target of targets) {
+      for (const element of elements) {
+        if (!target.has(element.type, element.id)) target.set(cloneElement(element));
+      }
+    }
   }
 
   /** Reset the server baseline after a successful upload. */

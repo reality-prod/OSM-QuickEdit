@@ -8,8 +8,8 @@
 
 **Snapshot:** 2026-11-28 · `/home/user/QuickEdit` · `main` @ `aca05e8` (root
 commit; the three knowledge-base files `AGENTS.md`, `CLAUDE.md` and this file
-are new and uncommitted, awaiting user approval) · **Stage: Experimental,
-entering Alpha — not Alpha-signed-off.**
+are new and uncommitted, awaiting user approval) · **Stage: Alpha (`0.2.0-alpha.1`) — live OSM
+dev-API round-trip still unverified.**
 
 ---
 
@@ -629,7 +629,7 @@ work batch.
   `panels.ts` and `modals.ts`).
 - Tests: `tests/*.test.ts` with jsdom where DOM APIs are used; add a test for
   every bug fix. Rust tests live in `#[cfg(test)]` modules.
-- No credentials or secrets in the repo; client ID is user-entered.
+- No credentials or secrets in the repo. The OAuth client ID is public but injected at build time (`VITE_OSM_CLIENT_ID` ← GitHub secret `OSM_CLIENT_ID`); users never type it. Custom IDs live under *Advanced options*.
 - Commit incrementally with descriptive messages; **do not push or create
   remotes without explicit user permission**.
 
@@ -748,3 +748,22 @@ The offline agents analyse code and write proposals; they do not apply patches,
 push commits or perform the live OSM OAuth round-trip. A small local model adds
 summarisation, not reliability. Keep the human approval gate. Exposing these
 localhost services publicly requires auth and a reverse proxy.
+
+
+---
+
+## 15. Alpha batch (2026-11-28, branch `alpha/built-in-signin-live-data`)
+
+- **CI was red:** `quick-xml` 0.42 uses `&str` names and `normalized_value(XmlVersion)`; fixed in
+  `crates/quickedit-core/src/xml.rs`, plus two clippy lints (`-D warnings` in CI).
+- **Bug found:** `EditorState.replaceAll` merged downloads into the working graph but not the server
+  baseline, so every downloaded object looked like a local *create*. Replaced by `mergeServerData`, which
+  also back-fills undo/redo snapshots (`History.adoptServerElements`). Tests in `tests/history.test.ts`.
+- **Sign-in:** client ID comes from `src/config.ts` (`VITE_OSM_CLIENT_ID` / `VITE_OSM_DEV_CLIENT_ID`),
+  override in *Advanced options*. `.github/workflows/pages.yml` deploys with the `OSM_CLIENT_ID` secret.
+- **Live data:** `src/editor/liveData.ts` (zoom ≥ 16, remembers areas, splits boxes on "too many nodes").
+- **Labels:** `src/ui/labels.ts` (ranked, collision-avoiding SVG labels) and a CARTO names-only reference
+  overlay over aerial imagery (see `IMAGERY.md`).
+- **Batch ops:** select all search matches, bulk tag edit, bulk delete (`editor.html` `#batchBar`).
+- Still open: the live dev-API round-trip, conflict UX beyond "download latest", wiring Rust XML/validation
+  into the API path (§9 gaps 1–2), enforcing the imagery blacklist, restoring the saved view on startup.

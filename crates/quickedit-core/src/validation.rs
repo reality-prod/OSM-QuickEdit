@@ -56,7 +56,7 @@ pub fn validate(graph: &Graph) -> Vec<Issue> {
     let mut issues = Vec::new();
 
     for element in graph.values() {
-        for (key, _) in element.tags() {
+        for key in element.tags().keys() {
             if key.trim().is_empty() || key.contains(char::is_whitespace) || key.starts_with('=') {
                 issues.push(Issue::new(
                     format!("invalid-key-{}-{}", element.key(), key),

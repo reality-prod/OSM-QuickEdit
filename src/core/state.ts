@@ -1,7 +1,7 @@
 import { Graph } from './graph';
 import { History } from './history';
 import { type Issue, validateGraph } from './validation';
-import { type Bounds, type ElementRef, elementKey, refKey } from './types';
+import { type Bounds, type ElementRef, cloneElement, elementKey, refKey } from './types';
 
 export type Tool = 'select' | 'node' | 'line' | 'area' | 'delete';
 
@@ -118,12 +118,22 @@ export class EditorState {
     this.issues = validateGraph(this.graph, this.bounds);
   }
 
-  replaceAll(graph: Graph, label = 'Merge downloaded data'): void {
-    const before = this.graph.clone();
-    for (const element of graph.all()) this.graph.set(element);
-    this.history.record(before, label);
+  /**
+   * Merge objects downloaded from the server (or imported from an OSM file) into
+   * the working copy. They become part of the server baseline, so they are never
+   * reported as local changes. Objects already present, including ones the user
+   * edited or deleted, are left untouched. Returns how many objects were added.
+   */
+  mergeServerData(downloaded: Graph): number {
+    const fresh = [...downloaded.all()].filter(
+      (element) => !this.history.base.has(element.type, element.id) && !this.graph.has(element.type, element.id),
+    );
+    if (fresh.length === 0) return 0;
+    this.history.adoptServerElements(fresh);
+    for (const element of fresh) this.graph.set(cloneElement(element));
     this.validate();
     this.notify();
+    return fresh.length;
   }
 
   acceptServerState(graph: Graph): void {

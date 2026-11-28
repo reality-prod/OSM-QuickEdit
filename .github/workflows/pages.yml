@@ -1,0 +1,62 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/quickedit-core
+      - uses: jetli/wasm-pack-action@v0.4.0
+        with:
+          version: latest
+      - run: npm ci
+      - run: cargo test --manifest-path crates/quickedit-core/Cargo.toml
+      - run: npm test
+      - run: npm run build:wasm
+      - name: Build
+        run: npm run build
+        env:
+          # The OAuth client ID is public (PKCE has no secret) but is kept in
+          # repository secrets so forks can register their own application.
+          VITE_OSM_CLIENT_ID: ${{ secrets.OSM_CLIENT_ID }}
+          VITE_OSM_DEV_CLIENT_ID: ${{ secrets.OSM_DEV_CLIENT_ID }}
+          VITE_OAUTH_REDIRECT_URI: ${{ vars.OAUTH_REDIRECT_URI }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

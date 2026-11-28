@@ -52,17 +52,14 @@ pub fn diff(base: &Graph, head: &Graph) -> Vec<Change> {
     }
 
     for element in base.values() {
-        match head.get(element.kind(), element.id()) {
-            None => {
-                // A negative-id object that was created and then undone never reaches the server.
-                if element.id() < 0 {
-                    continue;
-                }
-                deleted.push(Change::Delete {
-                    element: element.clone(),
-                })
+        if head.get(element.kind(), element.id()).is_none() {
+            // A negative-id object that was created and then undone never reaches the server.
+            if element.id() < 0 {
+                continue;
             }
-            Some(_) => {}
+            deleted.push(Change::Delete {
+                element: element.clone(),
+            });
         }
     }
 

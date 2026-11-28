@@ -2,9 +2,11 @@ import '../styles/editor.css';
 import type { LeafletMouseEvent } from 'leaflet';
 import { OsmApiClient, OsmConflictError, type OsmUser } from '../api/client';
 import { OAuth2 } from '../api/oauth';
+import { resolveRedirectUri } from '../config';
+import { LiveData, MIN_LOAD_ZOOM, type LiveStatus } from './liveData';
 import { Graph } from '../core/graph';
 import { type EditorSnapshot, EditorState, type Tool } from '../core/state';
-import { addRelationMember, deleteElement, setTags } from '../core/operations';
+import { addRelationMember, deleteElement, setTag, setTags } from '../core/operations';
 import { type Preset, applyPreset } from '../core/presets';
 import { searchGraph } from '../core/search';
 import { countBySeverity } from '../core/validation';
@@ -20,6 +22,7 @@ import {
   showAccount,
   showAddMember,
   showAuth,
+  showBatchTag,
   showConfirm,
   showConflict,
   showError,
@@ -80,8 +83,9 @@ function loadState(): { state: EditorState; view?: EditorSnapshot['view'] } {
 const { state, view: savedView } = loadState();
 state.validate();
 
-const redirectUri = window.location.href.split(/[?#]/)[0];
-const oauth = new OAuth2(OAuth2.savedClientId(), redirectUri, OAuth2.savedEndpoint());
+const redirectUri = resolveRedirectUri(window.location.href);
+const initialEndpoint = OAuth2.savedEndpoint();
+const oauth = new OAuth2(OAuth2.clientIdFor(initialEndpoint), redirectUri, initialEndpoint);
 let api = new OsmApiClient(oauth.config, () => oauth.accessToken);
 const imageryUsed = new Set<string>();
 let account: OsmUser | undefined;
@@ -152,9 +156,10 @@ async function downloadArea(): Promise<void> {
   try {
     const bounds = map.bounds;
     const downloaded = await api.downloadMap(bounds);
-    state.replaceAll(downloaded, 'Download map data');
+    const added = state.mergeServerData(downloaded);
     state.setBounds(bounds);
-    message(`Downloaded ${downloaded.size} OSM objects for this view.`);
+    liveData.reset();
+    message(added > 0 ? `Downloaded ${added} OSM objects for this view.` : 'Everything in this view is already loaded.');
   } catch (reason) {
     showError('Download failed', (reason as Error).message || String(reason));
   }
@@ -169,8 +174,8 @@ function importXml(): void {
     if (!file) return;
     try {
       const graph = parseOsmXml(await file.text());
-      state.replaceAll(graph, `Import ${file.name}`);
-      message(`Imported ${graph.size} objects from ${file.name}.`);
+      const added = state.mergeServerData(graph);
+      message(`Imported ${added} new objects from ${file.name}.`);
       map.fitToData();
     } catch (reason) {
       showError('Import failed', (reason as Error).message || String(reason));
@@ -184,6 +189,10 @@ function discardChanges(): void {
     state.acceptServerState(state.history.base);
     message('Discarded local changes.');
   });
+}
+
+function openSignIn(): void {
+  showAuth(redirectUri, () => updateAuthUi());
 }
 
 function updateAuthUi(): void {
@@ -214,9 +223,7 @@ async function uploadChanges(): Promise<void> {
     return;
   }
   if (!oauth.accessToken) {
-    showAuth(oauth, redirectUri, () => {
-      api = new OsmApiClient(oauth.config, () => oauth.accessToken);
-    });
+    openSignIn();
     message('Sign in with OpenStreetMap before uploading.');
     return;
   }
@@ -282,6 +289,22 @@ const sidebar = new Sidebar(state, {
   },
   onDiscard: discardChanges,
   onUpload: () => void uploadChanges(),
+  getToggles: () => ({
+    autoload: liveData.enabled,
+    featureLabels: map.featureLabelsEnabled,
+    referenceLabels: map.referenceLabelsEnabled,
+  }),
+  onToggle: (name, value) => {
+    if (name === 'autoload') {
+      localStorage.setItem(AUTOLOAD_KEY, value ? 'on' : 'off');
+      liveData.setEnabled(value);
+      message(value ? 'Loading OSM data as you move the map.' : 'Automatic data loading is off. Use Download map instead.');
+    } else if (name === 'featureLabels') {
+      map.setFeatureLabels(value);
+    } else {
+      map.setReferenceLabels(value);
+    }
+  },
   onAddMember: (relationRef) => {
     if (relationRef.type !== 'relation') return;
     const relationId = relationRef.id;
@@ -289,7 +312,7 @@ const sidebar = new Sidebar(state, {
       if (!state.graph.has(type, id)) {
         try {
           const downloaded = await api.downloadElement(type, id);
-          state.replaceAll(downloaded, `Download ${type}/${id}`);
+          state.mergeServerData(downloaded);
         } catch (reason) {
           showError('Could not download member', (reason as Error).message || String(reason));
           return;
@@ -302,6 +325,51 @@ const sidebar = new Sidebar(state, {
     });
   },
 });
+
+const dataStatus = byId('dataStatus');
+function showDataStatus(status: LiveStatus): void {
+  dataStatus.classList.toggle('error', status.state === 'error');
+  dataStatus.hidden = status.state === 'off' || status.state === 'idle';
+  switch (status.state) {
+    case 'loading':
+      dataStatus.hidden = false;
+      dataStatus.innerHTML = '<span class="spinner" aria-hidden="true"></span> Loading map data…';
+      break;
+    case 'zoom':
+      dataStatus.hidden = false;
+      dataStatus.textContent = `Zoom in to z${MIN_LOAD_ZOOM} to load OSM data`;
+      break;
+    case 'error': {
+      dataStatus.hidden = false;
+      dataStatus.innerHTML = '';
+      dataStatus.append(`Couldn’t load map data: ${status.message.slice(0, 120)} `);
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = 'Retry';
+      retry.addEventListener('click', () => void liveData.refresh(true));
+      dataStatus.append(retry);
+      break;
+    }
+    default:
+      dataStatus.textContent = '';
+  }
+}
+
+const AUTOLOAD_KEY = 'quickedit.autoload';
+const liveData = new LiveData({
+  getBounds: () => map.bounds,
+  getZoom: () => map.map.getZoom(),
+  download: (bounds) => api.downloadMap(bounds),
+  merge: (graph) => {
+    const added = state.mergeServerData(graph);
+    state.setBounds(map.bounds);
+    return added;
+  },
+  onStatus: showDataStatus,
+  onLoaded: (added) => message(`Loaded ${added} OSM objects.`),
+});
+liveData.enabled = localStorage.getItem(AUTOLOAD_KEY) !== 'off';
+map.map.on('moveend zoomend', () => liveData.schedule());
 
 function updateStatus(): void {
   undoBtn.disabled = !state.history.canUndo;
@@ -381,10 +449,7 @@ loginBtn.addEventListener('click', () => {
   if (oauth.accessToken) {
     showAccount(account, oauth, () => updateAuthUi());
   } else {
-    showAuth(oauth, redirectUri, () => {
-      api = new OsmApiClient(oauth.config, () => oauth.accessToken);
-      updateAuthUi();
-    });
+    openSignIn();
   }
 });
 
@@ -397,6 +462,7 @@ function runSearch(): void {
     searchMatches = [];
     searchCount.textContent = '';
     state.clearSelection();
+    updateBatchBar();
     return;
   }
   searchMatches = [...result.keys].map((key) => {
@@ -404,6 +470,7 @@ function runSearch(): void {
     return { type: type as ElementRef['type'], id: Number(id) };
   });
   searchCount.textContent = result.error ? 'syntax error' : `${searchMatches.length} found`;
+  updateBatchBar();
   searchPosition = 0;
   if (searchMatches.length) {
     state.select([searchMatches[0]]);
@@ -419,6 +486,39 @@ searchInput.addEventListener('keydown', (event) => {
   state.select([ref]);
   zoomTo([ref]);
   searchCount.textContent = `${searchPosition + 1}/${searchMatches.length}`;
+});
+
+const batchBar = byId('batchBar');
+function updateBatchBar(): void {
+  batchBar.hidden = searchMatches.length === 0 && state.selection.size < 2;
+}
+state.subscribe(updateBatchBar);
+
+byId('selectMatchesBtn').addEventListener('click', () => {
+  if (searchMatches.length === 0) return;
+  state.select(searchMatches);
+  message(`Selected ${searchMatches.length} objects. Edit their tags or delete them together.`);
+});
+byId('batchTagBtn').addEventListener('click', () => {
+  const refs = state.selectedRefs;
+  if (refs.length === 0) {
+    message('Select objects first — search, then choose “Select all matches”.');
+    return;
+  }
+  showBatchTag(refs.length, (key, value) => {
+    state.perform(`Set ${key} on ${refs.length} objects`, (graph) => {
+      for (const ref of refs) setTag(graph, ref, key, value);
+    });
+    message(value ? `Set ${key}=${value} on ${refs.length} objects.` : `Removed ${key} from ${refs.length} objects.`);
+  });
+});
+byId('batchDeleteBtn').addEventListener('click', () => {
+  const count = state.selectedRefs.length;
+  if (count === 0) {
+    message('Select objects first — search, then choose “Select all matches”.');
+    return;
+  }
+  showConfirm(`Delete ${count} objects?`, 'They and anything that only existed because of them are removed. You can undo this.', deleteSelection);
 });
 
 function deleteSelection(): void {
@@ -477,6 +577,7 @@ void (async () => {
     showError('Sign-in failed', (reason as Error).message || String(reason));
   }
   updateAuthUi();
-  console.info(`QuickEdit core: ${backend} / ${import.meta.env.VITE_APP_VERSION ?? 'experimental'}`);
+  liveData.setEnabled(liveData.enabled);
+  console.info(`QuickEdit core: ${backend} / ${import.meta.env.VITE_APP_VERSION ?? 'alpha'}`);
 })();
 

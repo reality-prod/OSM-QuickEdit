@@ -1,11 +1,11 @@
 [package]
 name = "quickedit-core"
-version = "0.1.0-experimental"
+version = "0.2.0-alpha.1"
 edition = "2021"
 rust-version = "1.80"
 license = "GPL-3.0-or-later"
 description = "Geometry, diffing, validation and OSM XML processing for QuickEdit"
-repository = "https://github.com/quickedit/quickedit"
+repository = "https://github.com/reality-prod/OSM-QuickEdit"
 
 # The system wasm-opt shipped by some distributions is too old for the
 # bulk-memory instructions emitted by modern Rust. The unoptimised module is

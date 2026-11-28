@@ -35,6 +35,20 @@ describe('OAuth2', () => {
     expect(localStorage.getItem('quickedit.oauth.token')).toBeNull();
   });
 
+  it('lets a custom client ID override the built-in one and falls back when cleared', () => {
+    expect(OAuth2.savedClientId()).toBe('');
+    OAuth2.saveClientId('  custom-id  ');
+    expect(OAuth2.clientIdFor('production')).toBe('custom-id');
+    OAuth2.saveClientId('');
+    expect(OAuth2.savedClientId()).toBe('');
+    expect(OAuth2.clientIdFor('production')).toBe(OAuth2.builtInClientId('production'));
+  });
+
+  it('explains how to fix sign-in when no client ID is configured', async () => {
+    const oauth = new OAuth2('', 'https://example.org/editor.html');
+    await expect(oauth.startLogin()).rejects.toThrow(/OSM_CLIENT_ID/);
+  });
+
   it('returns the existing token when there is no callback code', async () => {
     const oauth = new OAuth2('client', 'https://example.org/editor.html');
     await expect(oauth.handleCallback()).resolves.toBeNull();

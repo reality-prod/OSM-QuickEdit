@@ -26,6 +26,10 @@ jobs:
       - run: cargo test --manifest-path crates/quickedit-core/Cargo.toml
       - run: npm run build:wasm
       - run: npm run build
+        env:
+          VITE_OSM_CLIENT_ID: ${{ secrets.OSM_CLIENT_ID }}
+          VITE_OSM_DEV_CLIENT_ID: ${{ secrets.OSM_DEV_CLIENT_ID }}
+          VITE_OAUTH_REDIRECT_URI: ${{ vars.OAUTH_REDIRECT_URI }}
       - name: Package release
         run: |
           cd dist

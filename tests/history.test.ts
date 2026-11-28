@@ -45,3 +45,39 @@ describe('History', () => {
     expect(history.canRedo).toBe(false);
   });
 });
+
+describe('server data merging', () => {
+  it('adds downloaded objects to the baseline so they are not reported as changes', async () => {
+    const { EditorState } = await import('../src/core/state');
+    const { Graph } = await import('../src/core/graph');
+    const { createNode } = await import('../src/core/types');
+    const { addNode } = await import('../src/core/operations');
+    const state = new EditorState(new Graph());
+    state.perform('Add node', (graph) => {
+      addNode(graph, 1, 1);
+    });
+    const downloaded = Graph.from([{ ...createNode(100, 2, 2), version: 4 }]);
+    expect(state.mergeServerData(downloaded)).toBe(1);
+    expect(state.history.changes(state.graph).map((change) => change.action)).toEqual(['create']);
+
+    // Undoing the earlier edit must not make downloaded data look deleted.
+    state.undo();
+    expect(state.graph.has('node', 100)).toBe(true);
+    expect(state.history.changes(state.graph)).toEqual([]);
+
+    // Re-downloading never overwrites or duplicates.
+    expect(state.mergeServerData(downloaded)).toBe(0);
+  });
+
+  it('leaves objects the user deleted locally alone', async () => {
+    const { EditorState } = await import('../src/core/state');
+    const { Graph } = await import('../src/core/graph');
+    const { createNode } = await import('../src/core/types');
+    const server = Graph.from([{ ...createNode(7, 3, 3), version: 2 }]);
+    const state = new EditorState(server);
+    state.perform('Delete', (graph) => graph.delete('node', 7));
+    expect(state.mergeServerData(server)).toBe(0);
+    expect(state.graph.has('node', 7)).toBe(false);
+    expect(state.history.changes(state.graph).map((change) => change.action)).toEqual(['delete']);
+  });
+});

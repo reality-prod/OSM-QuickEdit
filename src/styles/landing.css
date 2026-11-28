@@ -85,7 +85,7 @@ a { color: inherit; text-decoration: none; }
 
 /* Feature strip */
 .feature-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding-block: 24px 88px; }
-.feature-strip article { padding: 28px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-2); }
+.feature-strip article { transition: var(--transition); padding: 28px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-2); }
 .feature-icon { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--violet-100); font-size: 22px; }
 .feature-strip h3 { margin: 16px 0 6px; font-size: 18px; letter-spacing: -0.01em; }
 .feature-strip p { margin: 0; font-size: 14px; color: var(--ink-500); }
@@ -130,7 +130,7 @@ a { color: inherit; text-decoration: none; }
 .status-dot { width: 9px; height: 9px; border-radius: 50%; background: #fbbf24; box-shadow: 0 0 0 4px rgb(251 191 36 / 0.2); }
 .status-now { margin-left: auto; font-size: 11px; color: var(--violet-200); }
 .status-bar { height: 8px; margin: 16px 0 8px; border-radius: 999px; background: rgb(255 255 255 / 0.2); }
-.status-bar i { display: block; width: 15%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #a78bfa, #fde68a); }
+.status-bar i { display: block; width: 38%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #a78bfa, #fde68a); }
 .status-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--violet-200); }
 .status-card p { margin: 18px 0 0; font-size: 12px; color: var(--violet-200); }
 
@@ -161,3 +161,10 @@ a { color: inherit; text-decoration: none; }
   html { scroll-behavior: auto; }
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
+
+.feature-strip article:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: var(--violet-300); }
+.feature-strip { padding-top: 56px; }
+.hero-facts span { white-space: nowrap; }
+:focus-visible { outline: 3px solid var(--violet-400); outline-offset: 2px; border-radius: 6px; }
+@media (max-width: 980px) { .feature-strip { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 760px) { .feature-strip { grid-template-columns: 1fr; } }

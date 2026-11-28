@@ -2,7 +2,34 @@
 
 All notable changes are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
-semantic-ish pre-release versions (`0.1.0-experimental`).
+semantic-ish pre-release versions (`0.2.0-alpha.1`).
+
+## [0.2.0-alpha.1] - 2026-11-28
+
+### Added
+
+- One-click OSM sign-in: the OAuth client ID is injected at build time from `OSM_CLIENT_ID`
+  (GitHub secret); the dialog no longer asks for one. Custom IDs remain under *Advanced options*.
+- Automatic OSM data loading for the visible map (zoom 16+), with area memory, splitting of
+  over-large boxes and a status pill. Manual *Download map* still works.
+- Name labels on the map (places, streets along the road, areas, POIs) with collision avoidance, and a
+  names-only reference overlay for aerial imagery.
+- Batch operations on search results: select all matches, bulk tag edit, bulk delete.
+- GitHub Pages deployment workflow and `.env.example`.
+- Refreshed landing page.
+
+### Fixed
+
+- `quickedit-core` failed to compile with `quick-xml` 0.42 (names are `&str`; `unescape_value`
+  replaced by `normalized_value`). Also cleared two clippy lints that failed CI with `-D warnings`.
+- Downloaded OSM data was merged into the working copy but not the server baseline, so it showed up
+  as local "creates" and could be turned into deletes by undo. It is now adopted into the baseline and
+  every undo snapshot (`EditorState.mergeServerData`).
+- MapTiler key could only be saved while an object was selected.
+
+### Changed
+
+- Version `0.2.0-alpha.1`; repository links point to `reality-prod/OSM-QuickEdit`.
 
 ## [Unreleased]
 
@@ -26,4 +53,4 @@ semantic-ish pre-release versions (`0.1.0-experimental`).
 - Added OSM XML import/export, relation members, conflict feedback and local autosave.
 - Upgraded Vitest to remove development dependency advisories.
 
-[Unreleased]: https://github.com/quickedit/quickedit/compare/v0.1.0-experimental...HEAD
+[Unreleased]: https://github.com/reality-prod/OSM-QuickEdit/compare/v0.2.0-alpha.1...HEAD

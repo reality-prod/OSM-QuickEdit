@@ -1,6 +1,6 @@
 {
   "name": "quickedit",
-  "version": "0.1.0-experimental",
+  "version": "0.2.0-alpha.1",
   "description": "A friendly, powerful open-source OpenStreetMap editor — built with TypeScript, Rust and WebAssembly.",
   "license": "GPL-3.0-or-later",
   "private": true,
