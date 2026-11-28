@@ -20,6 +20,11 @@
           <input id="searchInput" type="search" placeholder="Search map features (F)" aria-label="Search map features" autocomplete="off" />
           <span id="searchCount" class="search-count" aria-live="polite"></span>
         </div>
+        <div class="qe-batch" id="batchBar" hidden>
+          <button class="qe-btn secondary small" id="selectMatchesBtn" type="button" title="Select every search match">Select all matches</button>
+          <button class="qe-btn secondary small" id="batchTagBtn" type="button" title="Set a tag on every selected object">Edit tags…</button>
+          <button class="qe-btn ghost small" id="batchDeleteBtn" type="button" title="Delete every selected object">Delete</button>
+        </div>
 
         <div class="qe-topbar-actions">
           <button class="qe-btn ghost icon" id="undoBtn" title="Undo (Z)" aria-label="Undo" disabled>↶</button>
@@ -48,6 +53,7 @@
 
         <main class="qe-map-wrap">
           <div id="map" role="application" aria-label="OpenStreetMap map"></div>
+          <div id="dataStatus" class="qe-data-status" role="status" aria-live="polite" hidden></div>
           <div id="mapHint" class="map-hint" aria-live="polite">Click a feature to select it. Use N to add a node, L to draw a line.</div>
           <div id="drawHint" class="draw-hint" hidden></div>
           <div id="mapAttribution" class="map-attribution"></div>

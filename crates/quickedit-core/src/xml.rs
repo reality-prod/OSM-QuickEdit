@@ -14,46 +14,50 @@ pub fn escape_xml(value: &str) -> String {
         .replace('\'', "&apos;")
 }
 
-fn attr<'a>(event: &'a quick_xml::events::BytesStart<'a>, name: &[u8]) -> Option<String> {
+fn attr<'a>(event: &'a quick_xml::events::BytesStart<'a>, name: &str) -> Option<String> {
     event
         .attributes()
         .filter_map(Result::ok)
         .find(|attribute| attribute.key.as_ref() == name)
-        .and_then(|attribute| attribute.unescape_value().ok())
+        .and_then(|attribute| {
+            attribute
+                .normalized_value(quick_xml::XmlVersion::Implicit1_0)
+                .ok()
+        })
         .map(|value: Cow<'_, str>| value.into_owned())
 }
 
 fn meta_from(attrs: &quick_xml::events::BytesStart<'_>) -> Meta {
     Meta {
-        version: attr(attrs, b"version")
+        version: attr(attrs, "version")
             .and_then(|v| v.parse().ok())
             .unwrap_or(0),
-        changeset: attr(attrs, b"changeset").and_then(|v| v.parse().ok()),
-        timestamp: attr(attrs, b"timestamp"),
-        user: attr(attrs, b"user"),
-        uid: attr(attrs, b"uid").and_then(|v| v.parse().ok()),
-        visible: attr(attrs, b"visible").map(|v| v == "true"),
+        changeset: attr(attrs, "changeset").and_then(|v| v.parse().ok()),
+        timestamp: attr(attrs, "timestamp"),
+        user: attr(attrs, "user"),
+        uid: attr(attrs, "uid").and_then(|v| v.parse().ok()),
+        visible: attr(attrs, "visible").map(|v| v == "true"),
     }
 }
 
 fn start_element(event: &quick_xml::events::BytesStart<'_>) -> Option<Element> {
-    let id: Id = attr(event, b"id")?.parse().ok()?;
+    let id: Id = attr(event, "id")?.parse().ok()?;
     let meta = meta_from(event);
     match event.name().as_ref() {
-        b"node" => Some(Element::Node {
+        "node" => Some(Element::Node {
             id,
-            lat: attr(event, b"lat")?.parse().ok()?,
-            lon: attr(event, b"lon")?.parse().ok()?,
+            lat: attr(event, "lat")?.parse().ok()?,
+            lon: attr(event, "lon")?.parse().ok()?,
             tags: Tags::new(),
             meta,
         }),
-        b"way" => Some(Element::Way {
+        "way" => Some(Element::Way {
             id,
             nodes: Vec::new(),
             tags: Tags::new(),
             meta,
         }),
-        b"relation" => Some(Element::Relation {
+        "relation" => Some(Element::Relation {
             id,
             members: Vec::new(),
             tags: Tags::new(),
@@ -70,7 +74,7 @@ fn handle_start(
     graph: &mut Graph,
 ) {
     match event.name().as_ref() {
-        b"node" | b"way" | b"relation" => {
+        "node" | "way" | "relation" => {
             if let Some(element) = start_element(event) {
                 *current = Some(element);
                 if empty {
@@ -80,27 +84,27 @@ fn handle_start(
                 }
             }
         }
-        b"tag" => {
+        "tag" => {
             if let Some(element) = current.as_mut() {
-                if let (Some(key), Some(value)) = (attr(event, b"k"), attr(event, b"v")) {
+                if let (Some(key), Some(value)) = (attr(event, "k"), attr(event, "v")) {
                     element.tags_mut().insert(key, value);
                 }
             }
         }
-        b"nd" => {
+        "nd" => {
             if let Some(Element::Way { nodes, .. }) = current.as_mut() {
-                if let Some(reference) = attr(event, b"ref").and_then(|v| v.parse().ok()) {
+                if let Some(reference) = attr(event, "ref").and_then(|v| v.parse().ok()) {
                     nodes.push(reference);
                 }
             }
         }
-        b"member" => {
+        "member" => {
             if let Some(Element::Relation { members, .. }) = current.as_mut() {
-                if let Some(reference) = attr(event, b"ref").and_then(|v| v.parse().ok()) {
+                if let Some(reference) = attr(event, "ref").and_then(|v| v.parse().ok()) {
                     members.push(Member {
-                        kind: attr(event, b"type").unwrap_or_else(|| "node".into()),
+                        kind: attr(event, "type").unwrap_or_else(|| "node".into()),
                         ref_id: reference,
-                        role: attr(event, b"role").unwrap_or_default(),
+                        role: attr(event, "role").unwrap_or_default(),
                     });
                 }
             }
@@ -121,7 +125,7 @@ pub fn parse_osm_xml(xml: &str) -> Result<Graph, String> {
             Ok(Event::Start(event)) => handle_start(&event, false, &mut current, &mut graph),
             Ok(Event::Empty(event)) => handle_start(&event, true, &mut current, &mut graph),
             Ok(Event::End(event)) => {
-                if matches!(event.name().as_ref(), b"node" | b"way" | b"relation") {
+                if matches!(event.name().as_ref(), "node" | "way" | "relation") {
                     if let Some(element) = current.take() {
                         graph.insert(element);
                     }

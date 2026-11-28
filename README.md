@@ -7,11 +7,11 @@
 <p align="center"><strong>A friendly, powerful editor for OpenStreetMap.</strong></p>
 <p align="center">TypeScript · Rust + WebAssembly · GPL-3.0-or-later</p>
 
-> **Status: Experimental, entering Alpha.** The editor, Rust/WASM core and OSM
-> API upload path are implemented and tested locally. A live upload against the
-> OSM development API still needs real OAuth credentials, and advanced JOSM-style
-> filters are not finished yet. See [ROADMAP.md](ROADMAP.md) for the exact
-> definition of each release stage.
+> **Status: Alpha (`0.2.0-alpha.1`).** The editor, Rust/WASM core, OSM sign-in and
+> upload path are implemented and tested locally. A live upload against the OSM
+> development API with a real account has not been run yet, so treat uploads to
+> the live map with care. See [ROADMAP.md](ROADMAP.md) for the exact definition of
+> each release stage.
 
 QuickEdit brings together the best ideas of three remarkable open-source editors:
 
@@ -28,7 +28,10 @@ accessible colour scheme and a logo that is ours.
 - Free global imagery sources (Esri World Imagery, Sentinel-2 cloudless, NASA GIBS, OSM, Carto, OpenTopoMap) with correct attribution.
 - OSM data in a typed, undoable graph: nodes, ways, relations and tags.
 - Tools: select/move nodes, draw lines and areas, delete, tag editor, presets.
-- OSM OAuth 2.0 PKCE sign-in against production or development endpoints.
+- One-click OSM sign-in (OAuth 2.0 PKCE) — no client ID to paste; the maintainer's client ID is built in.
+- OSM data loads automatically for the map view (zoom 16+), merged into your working copy without counting as edits.
+- Town, street, place and POI names on the map, including a names-only overlay on aerial imagery.
+- Batch operations: search, select all matches, set/remove a tag or delete them together.
 - OSM API v0.6 client: bbox download, changeset create, upload with `<create>/<modify>/<delete if-unused>`, close, conflict and rate-limit handling.
 - Full editing workflow: select/move, add nodes/lines/areas, split/merge ways, delete with reference cleanup, undo/redo, presets, tag editor, relations, search and validation.
 - Local autosave/restore, OSM XML import/export and a review-before-upload dialog.
@@ -40,8 +43,8 @@ accessible colour scheme and a logo that is ours.
 ## Quick start
 
 ```bash
-git clone https://github.com/quickedit/quickedit.git
-cd quickedit
+git clone https://github.com/reality-prod/OSM-QuickEdit.git
+cd OSM-QuickEdit
 npm install
 npm run dev             # http://localhost:5173  (landing page)
 # http://localhost:5173/editor.html  (editor)
@@ -64,15 +67,26 @@ npm run clean           # remove build outputs
 npm run clean:all       # also remove node_modules and Rust target dirs
 ```
 
-## Register an OAuth 2.0 application
+## Sign-in and deployment
 
-1. Sign in to OpenStreetMap → *My settings* → *OAuth 2 applications* → *Register your application*.
-2. Name it `QuickEdit (local development)`.
-3. Redirect URI: `http://localhost:5173/editor.html`.
-4. Scope: `read write_api` (QuickEdit requests this automatically).
-5. Put the client ID in `localStorage` as `quickedit.oauth.clientId` (or use the Sign in dialog in the editor, which stores it for you).
+Users never enter a client ID: it is compiled into the build from the
+`VITE_OSM_CLIENT_ID` environment variable. (An OAuth client ID is public — PKCE
+has no secret — but it is stored as a GitHub secret so forks use their own.)
 
-For the OSM development server (`https://master.apis.dev.openstreetmap.org`), choose **Development** in the sign-in dialog. Register a separate OAuth application there with the same redirect URI.
+**Maintainer setup (once):**
+
+1. On openstreetmap.org → *My settings* → *OAuth 2 applications* → *Register new application*.
+   Leave *Confidential application* **unchecked**, tick `read_prefs` and `write_api`, and list every
+   redirect URI you serve the editor from, one per line, for example:
+   `https://reality-prod.github.io/OSM-QuickEdit/editor.html` and `http://localhost:5173/editor.html`.
+2. In the GitHub repository: *Settings → Secrets and variables → Actions* → add the secret `OSM_CLIENT_ID`.
+   Optionally add `OSM_DEV_CLIENT_ID` (an app registered on `master.apis.dev.openstreetmap.org`) and the
+   variable `OAUTH_REDIRECT_URI` if the deployed URL is not simply where the page is served.
+3. *Settings → Pages → Source: GitHub Actions*. Every push to `main` builds and deploys the site.
+
+**Local development:** copy `.env.example` to `.env.local` and fill in a client ID registered with
+`http://localhost:5173/editor.html`. Without one, the sign-in dialog explains how to supply a custom ID
+under *Advanced options*.
 
 ## Project layout
 

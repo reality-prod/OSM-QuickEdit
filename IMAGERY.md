@@ -30,3 +30,13 @@ Bing imagery is intentionally not bundled: its terms do not permit general OSM t
 - **Blank tiles:** check the network tab for 403/429 responses; you may be rate-limited or offline. Switch to another source.
 - **MapTiler does not load:** verify the key and that you selected *MapTiler Satellite* in Layers.
 - **Stale tiles after switching:** hard-refresh the page; QuickEdit stores only your chosen source, not the tiles themselves.
+
+
+## Reference label overlay (not imagery)
+
+When an aerial or satellite background is active, QuickEdit can draw a names-only
+overlay (town, street and place names) so mappers can orient themselves. The tiles
+come from CARTO's `dark_only_labels` basemap, which is rendered from OpenStreetMap
+data (© OpenStreetMap contributors, © CARTO). It contains no imagery, is never
+added to the changeset's `imagery_used` tag, and can be switched off in
+*Layers → Map data & names*. Tile requests go to `basemaps.cartocdn.com`.

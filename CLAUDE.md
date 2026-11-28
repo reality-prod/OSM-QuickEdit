@@ -10,7 +10,7 @@ An open-source (GPL-3.0-or-later) OpenStreetMap editor combining iD's friendly
 UX, Rapid's QA mindset and JOSM's depth. Violet design, original SVG logo,
 landing page + full editor. TypeScript/Vite/Leaflet UI, Rust/WASM computation
 core with a TypeScript fallback, browser-only OSM OAuth 2.0 PKCE and an OSM API
-v0.6 client with full changeset upload. Status: **Experimental, entering Alpha**.
+v0.6 client with full changeset upload. Status: **Alpha (`0.2.0-alpha.1`)**.
 
 ## Before you start
 

@@ -181,3 +181,41 @@ kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--line-strong); b
   .qe-topbar-search { display: none; }
   .qe-topbar-brand img { width: 88px; }
 }
+
+/* Map labels (SVG overlay) */
+.qe-labels { pointer-events: none; }
+.qe-label {
+  font-family: var(--font); font-weight: 700; fill: #fff; stroke: rgb(20 12 40 / 0.85); stroke-width: 3.2px;
+  stroke-linejoin: round; paint-order: stroke fill; letter-spacing: 0.01em; user-select: none;
+}
+.qe-label.place-major { font-weight: 800; letter-spacing: 0.04em; }
+.qe-label.place-minor { font-style: italic; }
+.qe-label.road { fill: #fff7d6; }
+.qe-label.poi, .qe-label.area { fill: #ede9fe; font-weight: 600; }
+
+/* Live data status pill */
+.qe-data-status {
+  position: absolute; z-index: 500; top: 12px; left: 50%; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+  border: 1px solid var(--line); background: rgb(255 255 255 / 0.95); color: var(--ink-700);
+  font-size: 12px; font-weight: 700; box-shadow: var(--shadow); max-width: min(520px, 90%);
+}
+[data-theme='dark'] .qe-data-status { background: rgb(27 23 48 / 0.95); }
+.qe-data-status button { all: unset; cursor: pointer; color: var(--accent); text-decoration: underline; }
+.qe-data-status .spinner {
+  width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--violet-200); border-top-color: var(--violet-600);
+  animation: qe-spin 700ms linear infinite;
+}
+.qe-data-status.error { border-color: #f87171; }
+@keyframes qe-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .qe-data-status .spinner { animation: none; } }
+
+/* Sign-in dialog */
+details.advanced { margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; background: var(--surface-2); }
+details.advanced summary { cursor: pointer; font-weight: 700; font-size: 13px; color: var(--ink-700); }
+.toggle-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; font-size: 13px; }
+.toggle-row small { display: block; color: var(--ink-500); font-size: 11px; }
+
+.qe-batch { display: flex; align-items: center; gap: 6px; }
+.qe-batch[hidden] { display: none; }
+@media (max-width: 1100px) { .qe-batch .qe-btn { padding-inline: 8px; } }

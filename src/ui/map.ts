@@ -3,6 +3,19 @@ import type { EditorState } from '../core/state';
 import { addArea, addNode, addWay, deleteElement, moveNode, splitWay } from '../core/operations';
 import { type Bounds, type ElementRef, type OsmId, elementKey } from '../core/types';
 import { findImagery, imageryUsedLabel, tileUrl, type ImagerySource } from '../imagery/sources';
+import { buildLabels } from './labels';
+
+/** Names-only tiles from OSM data (© OpenStreetMap contributors, © CARTO). Never counted as imagery. */
+const REFERENCE_LABELS_URL = 'https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png';
+const REFERENCE_ATTRIBUTION = 'Place names © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
+const storedFlag = (key: string, fallback: boolean): boolean => {
+  try {
+    const value = localStorage.getItem(key);
+    return value === null ? fallback : value === 'on';
+  } catch {
+    return fallback;
+  }
+};
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -26,6 +39,9 @@ export class EditorMap {
   readonly map: L.Map;
   private overlay: SVGSVGElement;
   private baseLayer?: L.TileLayer;
+  private referenceLayer?: L.TileLayer;
+  private referenceLabels = storedFlag('quickedit.refLabels', true);
+  private featureLabels = storedFlag('quickedit.featureLabels', true);
   private imageryId: string;
   private draftNodes: OsmId[] = [];
   private draftLine?: SVGPolylineElement;
@@ -56,6 +72,13 @@ export class EditorMap {
     });
     mapContainer.appendChild(this.overlay);
 
+    this.map.createPane('qe-reference');
+    const referencePane = this.map.getPane('qe-reference');
+    if (referencePane) {
+      referencePane.style.zIndex = '440';
+      referencePane.style.pointerEvents = 'none';
+    }
+
     this.map.on('move zoom resize', () => this.render());
     this.map.on('moveend zoomend', () => this.saveView());
     this.map.on('click', (event: L.LeafletMouseEvent) => this.handleMapClick(event));
@@ -67,6 +90,17 @@ export class EditorMap {
     });
     this.setImagery(this.imageryId);
     this.render();
+
+    // Redraw whenever the data, selection or tool changes (downloads, undo, tag edits…),
+    // coalesced to one repaint per animation frame.
+    let frame = 0;
+    this.state.subscribe(() => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        this.render();
+      });
+    });
   }
 
   private savedView(): { lat: number; lon: number; zoom: number } | undefined {
@@ -109,8 +143,7 @@ export class EditorMap {
       this.baseLayer = undefined;
     }
     const source = findImagery(id);
-    const attribution = document.querySelector<HTMLElement>('#mapAttribution');
-    if (attribution) attribution.innerHTML = source.attribution || '© OpenStreetMap contributors';
+    this.updateAttribution(source);
 
     if (source.url) {
       this.baseLayer = L.tileLayer('', {
@@ -127,6 +160,54 @@ export class EditorMap {
       const label = imageryUsedLabel(source);
       if (label) this.callbacks.onImageryUsed(source);
     }
+    this.updateReferenceLayer();
+  }
+
+  private updateAttribution(source: ImagerySource): void {
+    const attribution = document.querySelector<HTMLElement>('#mapAttribution');
+    if (!attribution) return;
+    const base = source.attribution || '© OpenStreetMap contributors';
+    attribution.innerHTML = this.referenceLayer ? `${base} · ${REFERENCE_ATTRIBUTION}` : base;
+  }
+
+  /** Town and street names drawn over aerial imagery, like iD, Rapid and JOSM. */
+  private updateReferenceLayer(): void {
+    const source = findImagery(this.imageryId);
+    const wanted = this.referenceLabels && (source.category === 'Aerial' || source.category === 'Satellite');
+    if (!wanted && this.referenceLayer) {
+      this.map.removeLayer(this.referenceLayer);
+      this.referenceLayer = undefined;
+    } else if (wanted && !this.referenceLayer) {
+      this.referenceLayer = L.tileLayer(REFERENCE_LABELS_URL, {
+        pane: 'qe-reference',
+        subdomains: 'abcd',
+        maxZoom: 20,
+        maxNativeZoom: 20,
+        crossOrigin: true,
+        updateWhenIdle: false,
+      }).addTo(this.map);
+    }
+    this.updateAttribution(source);
+  }
+
+  get referenceLabelsEnabled(): boolean {
+    return this.referenceLabels;
+  }
+
+  get featureLabelsEnabled(): boolean {
+    return this.featureLabels;
+  }
+
+  setReferenceLabels(enabled: boolean): void {
+    this.referenceLabels = enabled;
+    localStorage.setItem('quickedit.refLabels', enabled ? 'on' : 'off');
+    this.updateReferenceLayer();
+  }
+
+  setFeatureLabels(enabled: boolean): void {
+    this.featureLabels = enabled;
+    localStorage.setItem('quickedit.featureLabels', enabled ? 'on' : 'off');
+    this.render();
   }
 
   private usesRetina(source: ImagerySource): boolean {
@@ -345,6 +426,8 @@ export class EditorMap {
       this.overlay.append(circle);
     }
 
+    if (this.featureLabels) this.renderLabels(rect);
+
     if (this.draftNodes.length > 0) {
       const points = this.draftNodes.flatMap((id) => {
         const node = this.state.graph.node(id);
@@ -367,6 +450,40 @@ export class EditorMap {
       const point = this.map.latLngToContainerPoint([node.lat, node.lon]);
       this.overlay.append(svgElement('circle', { cx: point.x, cy: point.y - 12, r: 4, class: 'qe-issue-marker' }));
     }
+  }
+
+  /** Names for places, streets, areas and POIs, with a halo so they read on any imagery. */
+  private renderLabels(rect: DOMRect): void {
+    const labels = buildLabels(
+      this.state.graph,
+      (lat, lon) => {
+        const point = this.map.latLngToContainerPoint([lat, lon]);
+        return { x: point.x, y: point.y };
+      },
+      this.map.getZoom(),
+      { width: rect.width, height: rect.height },
+    );
+    if (labels.length === 0) return;
+    const group = svgElement('g', { class: 'qe-labels' });
+    const defs = svgElement('defs');
+    labels.forEach((label, index) => {
+      const text = svgElement('text', { class: `qe-label ${label.cls}`, 'font-size': label.size });
+      text.textContent = label.text;
+      if (label.path) {
+        const pathId = `qe-label-path-${index}`;
+        defs.append(svgElement('path', { id: pathId, d: label.path }));
+        const along = svgElement('textPath', { href: `#${pathId}`, startOffset: '50%', 'text-anchor': 'middle' });
+        along.textContent = label.text;
+        text.textContent = '';
+        text.append(along);
+      } else {
+        text.setAttribute('x', label.x.toFixed(1));
+        text.setAttribute('y', (label.y + label.size * 0.35).toFixed(1));
+        text.setAttribute('text-anchor', label.cls.startsWith('place') || label.cls === 'area' ? 'middle' : 'middle');
+      }
+      group.append(text);
+    });
+    this.overlay.append(defs, group);
   }
 
   private startDrag(event: MouseEvent, id: OsmId): void {

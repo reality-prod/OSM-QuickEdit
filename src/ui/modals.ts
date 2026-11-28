@@ -90,23 +90,28 @@ export function showHelp(): void {
   openModal({ title: 'Keyboard shortcuts', description: 'Work at map speed — inspired by iD and JOSM.', bodyHtml: body, actions: [{ label: 'Got it', kind: 'primary' }] });
 }
 
-export function showAuth(oauth: OAuth2, redirectUri: string, onSaved?: () => void): void {
-  const body = `<div class="hint-box">QuickEdit uses OSM OAuth 2.0 with PKCE. Register an OAuth application with this exact redirect URI, then paste its client ID below. No client secret is needed.</div>
-    <label for="oauthRedirect">Redirect URI</label><input id="oauthRedirect" type="text" readonly value="${escapeHtml(redirectUri)}" />
-    <label for="oauthClientId">Client ID</label><input id="oauthClientId" type="text" placeholder="Paste your OSM OAuth client ID" value="${escapeHtml(oauth.clientId)}" />
-    <label for="oauthEndpoint">OSM server</label>
-    <select id="oauthEndpoint"><option value="production" ${oauth.endpoint === 'production' ? 'selected' : ''}>openstreetmap.org (production)</option><option value="development" ${oauth.endpoint === 'development' ? 'selected' : ''}>master.apis.dev.openstreetmap.org (test)</option></select>
+export function showAuth(redirectUri: string, onSaved?: () => void): void {
+  const endpoint = OAuth2.savedEndpoint();
+  const configured = OAuth2.isConfigured(endpoint);
+  const body = `<div class="hint-box">QuickEdit will open openstreetmap.org so you can approve access. It only asks to read and modify the map, and your password is never shared with QuickEdit.</div>
     <label class="checkrow"><input id="oauthRemember" type="checkbox" ${OAuth2.remembered() ? 'checked' : ''} /> Keep me signed in on this device</label>
-    <div id="authError" class="error-text" hidden></div>`;
+    <details class="advanced">
+      <summary>Advanced options</summary>
+      <label for="oauthEndpoint">OSM server</label>
+      <select id="oauthEndpoint"><option value="production" ${endpoint === 'production' ? 'selected' : ''}>openstreetmap.org (live map)</option><option value="development" ${endpoint === 'development' ? 'selected' : ''}>master.apis.dev.openstreetmap.org (practice server)</option></select>
+      <label for="oauthClientId">Custom client ID <span class="muted">(optional)</span></label>
+      <input id="oauthClientId" type="text" placeholder="Leave empty to use QuickEdit's own" value="${escapeHtml(OAuth2.savedClientId())}" autocomplete="off" />
+      <label for="oauthRedirect">Redirect URI</label><input id="oauthRedirect" type="text" readonly value="${escapeHtml(redirectUri)}" />
+    </details>
+    <div id="authError" class="error-text" ${configured ? 'hidden' : ''}>${configured ? '' : 'Sign-in is not set up in this build yet. Open Advanced options and add a client ID, or ask the maintainer to set the OSM_CLIENT_ID secret.'}</div>`;
 
-  const save = (card: HTMLElement): void => {
-    const clientId = card.querySelector<HTMLInputElement>('#oauthClientId')!.value.trim();
-    const endpoint = card.querySelector<HTMLSelectElement>('#oauthEndpoint')!.value as EndpointName;
-    const remember = card.querySelector<HTMLInputElement>('#oauthRemember')!.checked;
-    OAuth2.saveClientId(clientId);
-    OAuth2.saveEndpoint(endpoint);
-    OAuth2.setRemembered(remember);
+  const save = (card: HTMLElement): EndpointName => {
+    const endpointValue = card.querySelector<HTMLSelectElement>('#oauthEndpoint')!.value as EndpointName;
+    OAuth2.saveClientId(card.querySelector<HTMLInputElement>('#oauthClientId')!.value);
+    OAuth2.saveEndpoint(endpointValue);
+    OAuth2.setRemembered(card.querySelector<HTMLInputElement>('#oauthRemember')!.checked);
     onSaved?.();
+    return endpointValue;
   };
 
   openModal({
@@ -115,20 +120,14 @@ export function showAuth(oauth: OAuth2, redirectUri: string, onSaved?: () => voi
     actions: [
       { label: 'Cancel' },
       {
-        label: 'Save settings',
-        onClick: (_, card) => {
-          save(card);
-        },
-      },
-      {
-        label: 'Open OSM sign-in',
+        label: 'Continue to OpenStreetMap',
         kind: 'primary',
         onClick: async (close, card) => {
-          save(card);
+          const selected = save(card);
           const error = card.querySelector<HTMLElement>('#authError')!;
           error.hidden = true;
           try {
-            await new OAuth2(OAuth2.savedClientId(), redirectUri, OAuth2.savedEndpoint()).startLogin();
+            await new OAuth2(OAuth2.clientIdFor(selected), redirectUri, selected).startLogin();
             close();
           } catch (reason) {
             error.textContent = (reason as Error).message;
@@ -300,6 +299,35 @@ export function showAddMember(onAdd: (type: 'node' | 'way' | 'relation', id: num
           const role = card.querySelector<HTMLInputElement>('#memberRole')!.value.trim();
           close();
           onAdd(type, id, role);
+        },
+      },
+    ],
+  });
+}
+
+export function showBatchTag(count: number, onApply: (key: string, value: string) => void): void {
+  openModal({
+    title: `Edit tags on ${count} objects`,
+    description: 'Sets one tag on every selected object as a single undoable step. Leave the value empty to remove the tag.',
+    bodyHtml: `<label for="batchKey">Tag key</label><input id="batchKey" type="text" placeholder="surface" autocomplete="off" />
+      <label for="batchValue">Value</label><input id="batchValue" type="text" placeholder="asphalt" autocomplete="off" />
+      <div id="batchError" class="error-text" hidden></div>`,
+    actions: [
+      { label: 'Cancel' },
+      {
+        label: `Apply to ${count}`,
+        kind: 'primary',
+        onClick: (close, card) => {
+          const key = card.querySelector<HTMLInputElement>('#batchKey')!.value.trim();
+          const value = card.querySelector<HTMLInputElement>('#batchValue')!.value.trim();
+          const error = card.querySelector<HTMLElement>('#batchError')!;
+          if (!key || /\s/.test(key)) {
+            error.textContent = 'Enter a tag key without spaces.';
+            error.hidden = false;
+            return;
+          }
+          close();
+          onApply(key, value);
         },
       },
     ],

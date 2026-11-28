@@ -20,6 +20,14 @@ export interface SidebarCallbacks {
   onDiscard(): void;
   onUpload(): void;
   onAddMember(ref: ElementRef): void;
+  getToggles(): SidebarToggles;
+  onToggle(name: keyof SidebarToggles, value: boolean): void;
+}
+
+export interface SidebarToggles {
+  autoload: boolean;
+  featureLabels: boolean;
+  referenceLabels: boolean;
 }
 
 const escapeHtml = (value: string): string =>
@@ -317,6 +325,12 @@ export class Sidebar {
         .join('')}
     </div>
     <div class="panel-section">
+      <div class="panel-title">Map data & names</div>
+      <label class="toggle-row"><input type="checkbox" data-action="toggle-autoload" ${this.callbacks.getToggles().autoload ? 'checked' : ''} /><span>Load OSM data as I move the map<small>Downloads what is in view at zoom 16 and closer.</small></span></label>
+      <label class="toggle-row"><input type="checkbox" data-action="toggle-feature-labels" ${this.callbacks.getToggles().featureLabels ? 'checked' : ''} /><span>Show names of mapped features<small>Streets, buildings, places and points of interest.</small></span></label>
+      <label class="toggle-row"><input type="checkbox" data-action="toggle-reference-labels" ${this.callbacks.getToggles().referenceLabels ? 'checked' : ''} /><span>Town &amp; street names on aerial imagery<small>Names-only overlay so you can tell where you are.</small></span></label>
+    </div>
+    <div class="panel-section">
       <div class="panel-title">MapTiler key</div>
       <input id="maptilerKey" type="text" placeholder="Paste your free API key" value="${escapeHtml(localStorage.getItem('quickedit.maptilerKey') ?? '')}" aria-label="MapTiler API key" />
       <div class="hint-box" style="margin-top:10px">Optional. QuickEdit never ships an API key. The key is stored only in this browser.</div>
@@ -400,6 +414,26 @@ export class Sidebar {
     const action = input.dataset.action;
     const element = this.selectionElement();
     const ref = this.state.firstSelection;
+    if (action === 'toggle-autoload') {
+      this.callbacks.onToggle('autoload', (input as HTMLInputElement).checked);
+      return;
+    }
+    if (action === 'toggle-feature-labels') {
+      this.callbacks.onToggle('featureLabels', (input as HTMLInputElement).checked);
+      return;
+    }
+    if (action === 'toggle-reference-labels') {
+      this.callbacks.onToggle('referenceLabels', (input as HTMLInputElement).checked);
+      return;
+    }
+
+    if (input.id === 'maptilerKey') {
+      localStorage.setItem('quickedit.maptilerKey', input.value.trim());
+      this.callbacks.onImagery(localStorage.getItem('quickedit.imagery') ?? 'esri-world-imagery');
+      this.callbacks.onMessage('MapTiler key saved in this browser.');
+      return;
+    }
+
     if (!element || !ref) return;
 
     if (action === 'tag-key' || action === 'tag-value' || action === 'remove-tag') {
@@ -432,13 +466,6 @@ export class Sidebar {
         const relation = graph.relation(ref.id);
         if (relation?.members[index]) relation.members[index].role = input.value.trim();
       });
-      return;
-    }
-
-    if (input.id === 'maptilerKey') {
-      localStorage.setItem('quickedit.maptilerKey', input.value.trim());
-      this.callbacks.onImagery(localStorage.getItem('quickedit.imagery') ?? 'esri-world-imagery');
-      this.callbacks.onMessage('MapTiler key saved in this browser.');
       return;
     }
 

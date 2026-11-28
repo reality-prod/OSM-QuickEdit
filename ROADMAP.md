@@ -3,7 +3,7 @@
 QuickEdit progresses through four stages. **Experimental → Alpha → Beta → Final.**
 Each stage has an objective definition of done so we never call one file "done".
 
-## 0. Experimental *(current)*
+## 0. Experimental *(complete)*
 
 Goal: prove the merged architecture works and a person can make a reviewable edit.
 
@@ -17,10 +17,10 @@ Goal: prove the merged architecture works and a person can make a reviewable edi
 - [x] Complete OSM API client: changeset create, element upload, close, conflict handling
 - [x] Search and validation panel wired into the map and sidebar
 - [x] Basic relation editing (add/remove members and roles)
-- [ ] Live "download → edit → upload" smoke test against OSM dev API with real credentials
-- [ ] Advanced JOSM-style filters and batch operations
+- [ ] Live "download → edit → upload" smoke test against OSM dev API with real credentials (needs a registered dev OAuth app and account)
+- [x] JOSM-style filters and batch operations: boolean search, select all matches, bulk tag edit, bulk delete
 
-## 1. Alpha
+## 1. Alpha *(current — `0.2.0-alpha.1`)*
 
 **Done means all of the following:**
 
@@ -29,7 +29,9 @@ Goal: prove the merged architecture works and a person can make a reviewable edi
 - [ ] It can log in, edit, submit, pull and push changes: verified locally in a headless browser; a live round-trip against the OSM dev API with a real account is still required.
 - [x] It can use OAuth2 and sign into OpenStreetMap with both production and development endpoints, including token refresh and clean sign-out.
 - [x] It functions like a real editor: add tags, nodes, ways, relations, delete/undo/redo, validate, presets, layers and save locally.
-- [ ] Core features of iD, Rapid and JOSM are present: friendly presets (iD), QA/validation workflow (Rapid), advanced filters, shortcuts and relation editing (JOSM) — advanced filters/batch operations remain.
+- [x] Core features of iD, Rapid and JOSM are present: friendly presets (iD), QA/validation workflow (Rapid), search filters with batch operations, shortcuts and relation editing (JOSM).
+- [x] Map data loads automatically for the visible area and place/street/feature names are drawn on the map.
+- [x] Sign-in needs no user setup (client ID built in at deploy time).
 
 ## 2. Beta
 

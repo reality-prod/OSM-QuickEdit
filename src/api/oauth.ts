@@ -1,7 +1,12 @@
 /**
  * OSM OAuth 2.0 with PKCE (S256). No client secret is used or stored.
  * Tokens live in sessionStorage by default; "remember me" opts into localStorage.
+ *
+ * Sign-in works out of the box: the QuickEdit client ID is injected at build
+ * time (see src/config.ts). A custom client ID can still be supplied from the
+ * "Advanced" section of the sign-in dialog, e.g. for self-hosted deployments.
  */
+import { config } from '../config';
 
 export type EndpointName = 'production' | 'development';
 
@@ -101,12 +106,29 @@ export class OAuth2 {
     return this.token?.accessToken;
   }
 
+  /** A client ID the user typed into the Advanced section, if any. */
   static savedClientId(): string {
     return localStorage.getItem(CLIENT_KEY) ?? '';
   }
 
   static saveClientId(clientId: string): void {
-    localStorage.setItem(CLIENT_KEY, clientId.trim());
+    const value = clientId.trim();
+    if (value) localStorage.setItem(CLIENT_KEY, value);
+    else localStorage.removeItem(CLIENT_KEY);
+  }
+
+  /** The client ID compiled into this build for a server (may be empty). */
+  static builtInClientId(endpoint: EndpointName): string {
+    return endpoint === 'development' ? config.osmDevClientId : config.osmClientId;
+  }
+
+  /** User override first, then the built-in ID. Empty means sign-in is not configured. */
+  static clientIdFor(endpoint: EndpointName): string {
+    return OAuth2.savedClientId() || OAuth2.builtInClientId(endpoint);
+  }
+
+  static isConfigured(endpoint: EndpointName = OAuth2.savedEndpoint()): boolean {
+    return OAuth2.clientIdFor(endpoint) !== '';
   }
 
   static savedEndpoint(): EndpointName {
@@ -136,7 +158,9 @@ export class OAuth2 {
 
   /** Redirect the browser to OSM's authorization page. */
   async startLogin(): Promise<void> {
-    if (!this.clientId) throw new Error('Enter your OAuth 2.0 client ID first.');
+    if (!this.clientId) throw new Error(
+        'Sign-in is not configured in this build. Open Advanced options and enter an OSM OAuth 2.0 client ID, or ask the site maintainer to set OSM_CLIENT_ID.',
+      );
     const verifier = randomString(48);
     const state = randomString(24);
     sessionStorage.setItem(
