@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: jetli/wasm-pack-action@v0.4.0
+        with:
+          version: latest
+      - run: npm ci
+      - run: cargo test --manifest-path crates/quickedit-core/Cargo.toml
+      - run: npm run build:wasm
+      - run: npm run build
+      - name: Package release
+        run: |
+          cd dist
+          zip -r ../quickedit-${{ github.ref_name }}.zip .
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: quickedit-${{ github.ref_name }}.zip
+          generate_release_notes: true

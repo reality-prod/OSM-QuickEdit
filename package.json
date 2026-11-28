@@ -1,0 +1,42 @@
+{
+  "name": "quickedit",
+  "version": "0.1.0-experimental",
+  "description": "A friendly, powerful open-source OpenStreetMap editor — built with TypeScript, Rust and WebAssembly.",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "dev": "vite",
+    "dev:editor": "vite --open /editor.html",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:rust": "cargo test --manifest-path crates/quickedit-core/Cargo.toml",
+    "build:wasm": "wasm-pack build crates/quickedit-core --target web --out-dir ../../public/wasm --release",
+    "check:wasm": "cargo check --manifest-path crates/quickedit-core/Cargo.toml --target wasm32-unknown-unknown",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "clean": "node scripts/clean.mjs",
+    "clean:all": "node scripts/clean.mjs --all",
+    "clean:dist": "node scripts/clean.mjs --dist-only",
+    "verify": "npm run typecheck && npm run test && npm run test:rust && npm run build"
+  },
+  "dependencies": {
+    "leaflet": "^1.9.4"
+  },
+  "devDependencies": {
+    "@types/leaflet": "^1.9.12",
+    "@types/node": "^26.6.11",
+    "jsdom": "^26.0.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "vitest": "^5.1.2"
+  }
+}

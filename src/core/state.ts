@@ -1,0 +1,158 @@
+import { Graph } from './graph';
+import { History } from './history';
+import { type Issue, validateGraph } from './validation';
+import { type Bounds, type ElementRef, elementKey, refKey } from './types';
+
+export type Tool = 'select' | 'node' | 'line' | 'area' | 'delete';
+
+export interface EditorSnapshot {
+  version: 1;
+  graph: ReturnType<Graph['toArray']>;
+  base: ReturnType<Graph['toArray']>;
+  view?: { lat: number; lon: number; zoom: number };
+  savedAt: string;
+}
+
+type Listener = () => void;
+
+/** Single source of truth for the editor's data and UI state. */
+export class EditorState {
+  graph: Graph;
+  readonly history: History;
+  selection = new Set<string>();
+  tool: Tool = 'select';
+  issues: Issue[] = [];
+  bounds?: Bounds;
+  private listeners = new Set<Listener>();
+  private messageListeners = new Set<(message: string) => void>();
+
+  constructor(base = new Graph()) {
+    this.graph = base.clone();
+    this.history = new History(base);
+  }
+
+  subscribe(listener: Listener): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  onMessage(listener: (message: string) => void): () => void {
+    this.messageListeners.add(listener);
+    return () => this.messageListeners.delete(listener);
+  }
+
+  notify(message?: string): void {
+    for (const listener of this.listeners) listener();
+    if (message) for (const listener of this.messageListeners) listener(message);
+  }
+
+  /** Apply an operation as one undoable step. */
+  perform(label: string, mutation: (graph: Graph) => void): void {
+    const before = this.graph.clone();
+    mutation(this.graph);
+    this.history.record(before, label);
+    this.validate();
+    this.notify();
+  }
+
+  undo(): boolean {
+    const graph = this.history.undo(this.graph);
+    if (!graph) return false;
+    this.graph = graph;
+    this.selection.clear();
+    this.validate();
+    this.notify('Undid last change');
+    return true;
+  }
+
+  redo(): boolean {
+    const graph = this.history.redo(this.graph);
+    if (!graph) return false;
+    this.graph = graph;
+    this.selection.clear();
+    this.validate();
+    this.notify('Redid change');
+    return true;
+  }
+
+  select(refs: ElementRef[]): void {
+    this.selection = new Set(refs.map(refKey));
+    this.notify();
+  }
+
+  toggleSelection(ref: ElementRef): void {
+    const key = refKey(ref);
+    if (this.selection.has(key)) this.selection.delete(key);
+    else this.selection.add(key);
+    this.notify();
+  }
+
+  clearSelection(): void {
+    if (this.selection.size === 0) return;
+    this.selection.clear();
+    this.notify();
+  }
+
+  get selectedRefs(): ElementRef[] {
+    return [...this.selection].map((key) => {
+      const [type, id] = key.split('/');
+      return { type: type as ElementRef['type'], id: Number(id) };
+    });
+  }
+
+  get firstSelection(): ElementRef | undefined {
+    return this.selectedRefs[0];
+  }
+
+  setTool(tool: Tool): void {
+    this.tool = tool;
+    this.notify();
+  }
+
+  setBounds(bounds: Bounds): void {
+    this.bounds = bounds;
+    this.validate();
+  }
+
+  validate(): void {
+    this.issues = validateGraph(this.graph, this.bounds);
+  }
+
+  replaceAll(graph: Graph, label = 'Merge downloaded data'): void {
+    const before = this.graph.clone();
+    for (const element of graph.all()) this.graph.set(element);
+    this.history.record(before, label);
+    this.validate();
+    this.notify();
+  }
+
+  acceptServerState(graph: Graph): void {
+    this.history.accept(graph.clone());
+    this.graph = graph.clone();
+    this.selection.clear();
+    this.validate();
+    this.notify();
+  }
+
+  serialize(view?: EditorSnapshot['view']): EditorSnapshot {
+    return {
+      version: 1,
+      graph: this.graph.toArray(),
+      base: this.history.base.toArray(),
+      ...(view ? { view } : {}),
+      savedAt: new Date().toISOString(),
+    };
+  }
+
+  static restore(snapshot: EditorSnapshot): EditorState {
+    const base = Graph.from(snapshot.base);
+    const state = new EditorState(base);
+    state.graph = Graph.from(snapshot.graph);
+    state.validate();
+    return state;
+  }
+
+  isSelected(ref: ElementRef): boolean {
+    return this.selection.has(elementKey(ref.type, ref.id));
+  }
+}

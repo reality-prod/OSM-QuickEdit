@@ -1,0 +1,31 @@
+[package]
+name = "quickedit-core"
+version = "0.1.0-experimental"
+edition = "2021"
+rust-version = "1.80"
+license = "GPL-3.0-or-later"
+description = "Geometry, diffing, validation and OSM XML processing for QuickEdit"
+repository = "https://github.com/quickedit/quickedit"
+
+# The system wasm-opt shipped by some distributions is too old for the
+# bulk-memory instructions emitted by modern Rust. The unoptimised module is
+# still small enough for a web editor and works in every current browser.
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false
+
+[lib]
+crate-type = ["lib", "cdylib"]
+
+[dependencies]
+quick-xml = { version = "0.37", features = ["serialize"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+wasm-bindgen = "0.2"
+
+[dev-dependencies]
+pretty_assertions = "1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true

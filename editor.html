@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#7c3aed" />
+    <meta name="description" content="QuickEdit — a friendly, powerful OpenStreetMap editor." />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+    <title>QuickEdit — Editor</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="qe-topbar">
+        <a class="qe-topbar-brand" href="./index.html" title="Back to QuickEdit home" aria-label="QuickEdit home">
+          <img src="./assets/logo.svg" alt="QuickEdit" width="112" height="30" />
+        </a>
+
+        <div class="qe-topbar-search">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="searchInput" type="search" placeholder="Search map features (F)" aria-label="Search map features" autocomplete="off" />
+          <span id="searchCount" class="search-count" aria-live="polite"></span>
+        </div>
+
+        <div class="qe-topbar-actions">
+          <button class="qe-btn ghost icon" id="undoBtn" title="Undo (Z)" aria-label="Undo" disabled>↶</button>
+          <button class="qe-btn ghost icon" id="redoBtn" title="Redo (Shift+Z)" aria-label="Redo" disabled>↷</button>
+          <span class="topbar-divider" aria-hidden="true"></span>
+          <button class="qe-btn ghost icon" id="themeBtn" title="Toggle dark mode (D)" aria-label="Toggle dark mode">◐</button>
+          <button class="qe-btn ghost icon" id="helpBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+          <button class="qe-btn secondary small" id="loginBtn" title="Sign in with OpenStreetMap">Sign in</button>
+          <button class="qe-btn small" id="uploadBtn" title="Review and upload changes (S)">
+            Upload <span id="changeBadge" class="change-badge">0</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="qe-workspace">
+        <nav class="qe-toolbar" aria-label="Editing tools">
+          <button class="tool-btn active" data-tool="select" title="Select / move (V)" aria-label="Select and move" aria-pressed="true"><span>↖</span><small>Select</small></button>
+          <button class="tool-btn" data-tool="node" title="Add node (N)" aria-label="Add node" aria-pressed="false"><span>◉</span><small>Node</small></button>
+          <button class="tool-btn" data-tool="line" title="Draw line (L)" aria-label="Draw line" aria-pressed="false"><span>╱</span><small>Line</small></button>
+          <button class="tool-btn" data-tool="area" title="Draw area (A)" aria-label="Draw area" aria-pressed="false"><span>▱</span><small>Area</small></button>
+          <button class="tool-btn" data-tool="delete" title="Delete elements (Backspace)" aria-label="Delete" aria-pressed="false"><span>⌫</span><small>Delete</small></button>
+          <div class="toolbar-separator"></div>
+          <button class="tool-btn" id="splitBtn" title="Split selected way at selected node" aria-label="Split way"><span>✂</span><small>Split</small></button>
+          <button class="tool-btn" id="searchPanelBtn" title="Search (F)" aria-label="Search"><span>⌕</span><small>Find</small></button>
+        </nav>
+
+        <main class="qe-map-wrap">
+          <div id="map" role="application" aria-label="OpenStreetMap map"></div>
+          <div id="mapHint" class="map-hint" aria-live="polite">Click a feature to select it. Use N to add a node, L to draw a line.</div>
+          <div id="drawHint" class="draw-hint" hidden></div>
+          <div id="mapAttribution" class="map-attribution"></div>
+        </main>
+
+        <aside class="qe-sidebar" aria-label="Editor panels">
+          <div class="qe-sidebar-tabs" role="tablist">
+            <button role="tab" class="active" data-panel="presets" aria-selected="true" title="Presets (T)">✨<span>Presets</span></button>
+            <button role="tab" data-panel="tags" aria-selected="false" title="Tags (T)">🏷️<span>Tags</span></button>
+            <button role="tab" data-panel="validation" aria-selected="false" title="Validation (E)">✅<span>Issues</span></button>
+            <button role="tab" data-panel="changes" aria-selected="false" title="Changes (C)">📝<span>Changes</span></button>
+            <button role="tab" data-panel="layers" aria-selected="false" title="Imagery and layers (B)">🗺️<span>Layers</span></button>
+          </div>
+          <div id="sidebarContent" class="qe-sidebar-content" role="tabpanel"></div>
+        </aside>
+      </div>
+
+      <footer class="qe-statusbar">
+        <span id="statusMessage">Ready</span>
+        <span class="status-right">
+          <span id="statusCoords">—</span>
+          <span id="statusZoom">z—</span>
+          <span id="statusObjects">0 objects</span>
+          <span id="statusIssueCount" class="ok">No issues</span>
+          <span id="statusAuth" class="offline">Not signed in</span>
+        </span>
+      </footer>
+    </div>
+
+    <div id="modalRoot"></div>
+    <script type="module" src="./src/editor/main.ts"></script>
+  </body>
+</html>

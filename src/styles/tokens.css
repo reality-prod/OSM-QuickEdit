@@ -1,0 +1,130 @@
+/* QuickEdit design tokens — a friendly violet system. */
+:root {
+  color-scheme: light;
+
+  --violet-50: #f5f3ff;
+  --violet-100: #ede9fe;
+  --violet-200: #ddd6fe;
+  --violet-300: #c4b5fd;
+  --violet-400: #a78bfa;
+  --violet-500: #8b5cf6;
+  --violet-600: #7c3aed;
+  --violet-700: #6d28d9;
+  --violet-800: #5b21b6;
+  --violet-900: #4c1d95;
+  --violet-950: #2e1065;
+
+  --ink-900: #1d1934;
+  --ink-700: #3c3659;
+  --ink-500: #6b6685;
+  --ink-300: #a8a3bd;
+  --surface: #ffffff;
+  --surface-2: #faf9ff;
+  --surface-3: #f1eff9;
+  --line: #e6e1f3;
+  --line-strong: #d3cbe9;
+
+  --accent: var(--violet-600);
+  --accent-hover: var(--violet-700);
+  --accent-soft: var(--violet-50);
+  --accent-contrast: #ffffff;
+  --info: #2563eb;
+  --info-soft: #eff6ff;
+  --warn: #b45309;
+  --warn-soft: #fffbeb;
+  --error: #be123c;
+  --error-soft: #fff1f2;
+  --ok: #0f766e;
+  --ok-soft: #f0fdfa;
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 20px;
+  --shadow-sm: 0 1px 2px rgb(45 20 96 / 0.08), 0 1px 3px rgb(45 20 96 / 0.06);
+  --shadow: 0 8px 24px rgb(45 20 96 / 0.10), 0 2px 6px rgb(45 20 96 / 0.06);
+  --shadow-lg: 0 20px 60px rgb(45 20 96 / 0.16), 0 4px 14px rgb(45 20 96 / 0.08);
+
+  --font: 'Nunito', ui-rounded, 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', Menlo, monospace;
+  --transition: 160ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --ink-900: #f5f3ff;
+  --ink-700: #ddd6fe;
+  --ink-500: #a8a3bd;
+  --ink-300: #6b6685;
+  --surface: #1b1730;
+  --surface-2: #221d3b;
+  --surface-3: #2c2549;
+  --line: #372f59;
+  --line-strong: #4c4076;
+  --accent-soft: #31245c;
+  --info-soft: #172a46;
+  --warn-soft: #3b2d16;
+  --error-soft: #3d1b2c;
+  --ok-soft: #123b39;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 20px 60px rgb(0 0 0 / 0.5);
+}
+
+* { box-sizing: border-box; }
+
+button, input, select, textarea { font: inherit; }
+
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid var(--violet-400);
+  outline-offset: 2px;
+}
+
+.qe-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition), background var(--transition), box-shadow var(--transition);
+}
+.qe-btn:hover { background: var(--accent-hover); transform: translateY(-1px); box-shadow: var(--shadow); }
+.qe-btn:active { transform: translateY(0); }
+.qe-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.qe-btn.secondary { background: var(--surface); color: var(--ink-700); border-color: var(--line-strong); }
+.qe-btn.secondary:hover { background: var(--violet-50); }
+.qe-btn.ghost { background: transparent; color: var(--ink-700); box-shadow: none; }
+.qe-btn.ghost:hover { background: var(--surface-3); }
+.qe-btn.danger { background: var(--error); }
+.qe-btn.small { min-height: 30px; padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+.qe-btn.icon { padding: 8px; width: 38px; }
+
+.qe-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--violet-100);
+  color: var(--violet-800);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.qe-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

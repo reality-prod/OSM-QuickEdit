@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest a feature inspired by iD, Rapid, JOSM or your own workflow
+title: '[Feature]: '
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Inspired by
+      options: [iD, Rapid, JOSM, QuickEdit, Other]
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

@@ -1,0 +1,205 @@
+import { Graph } from './graph';
+import {
+  type Change,
+  type ElementRef,
+  type OsmElement,
+  type OsmId,
+  type RelationMember,
+  type Tags,
+  createNode,
+  createRelation,
+  createWay,
+} from './types';
+
+/** XML helpers for the OSM API v0.6. Parsing uses the browser's DOMParser. */
+
+export function escapeXml(value: string | number): string {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function metaAttributes(element: Element): {
+  version: number;
+  changeset?: number;
+  timestamp?: string;
+  user?: string;
+  uid?: number;
+  visible?: boolean;
+} {
+  const attr = (name: string) => element.getAttribute(name) ?? undefined;
+  return {
+    version: Number(attr('version') ?? 0),
+    ...(attr('changeset') ? { changeset: Number(attr('changeset')) } : {}),
+    ...(attr('timestamp') ? { timestamp: attr('timestamp') } : {}),
+    ...(attr('user') ? { user: attr('user') } : {}),
+    ...(attr('uid') ? { uid: Number(attr('uid')) } : {}),
+    ...(attr('visible') ? { visible: attr('visible') === 'true' } : {}),
+  };
+}
+
+function tagsFrom(element: Element): Tags {
+  const tags: Tags = {};
+  for (const child of Array.from(element.children)) {
+    if (child.tagName === 'tag') {
+      const key = child.getAttribute('k');
+      if (key) tags[key] = child.getAttribute('v') ?? '';
+    }
+  }
+  return tags;
+}
+
+function tagsToXml(tags: Tags, indent: string): string {
+  return Object.entries(tags)
+    .map(([key, value]) => `${indent}<tag k="${escapeXml(key)}" v="${escapeXml(value)}"/>`)
+    .join('\n');
+}
+
+export function parseOsmXml(text: string): Graph {
+  const doc = new DOMParser().parseFromString(text, 'text/xml');
+  const error = doc.querySelector('parsererror');
+  if (error) throw new Error(`Invalid OSM XML: ${error.textContent?.slice(0, 200) ?? 'parse error'}`);
+  const root = doc.documentElement;
+  if (root.tagName !== 'osm') throw new Error(`Expected <osm> root, got <${root.tagName}>`);
+
+  const graph = new Graph();
+  for (const node of Array.from(root.getElementsByTagName('node'))) {
+    const id = Number(node.getAttribute('id'));
+    if (!Number.isFinite(id)) continue;
+    graph.set({
+      ...createNode(id, Number(node.getAttribute('lat')), Number(node.getAttribute('lon')), tagsFrom(node)),
+      ...metaAttributes(node),
+    });
+  }
+  for (const way of Array.from(root.getElementsByTagName('way'))) {
+    const id = Number(way.getAttribute('id'));
+    if (!Number.isFinite(id)) continue;
+    const nodes = Array.from(way.getElementsByTagName('nd'))
+      .map((nd) => Number(nd.getAttribute('ref')))
+      .filter(Number.isFinite);
+    graph.set({ ...createWay(id, nodes, tagsFrom(way)), ...metaAttributes(way) });
+  }
+  for (const relation of Array.from(root.getElementsByTagName('relation'))) {
+    const id = Number(relation.getAttribute('id'));
+    if (!Number.isFinite(id)) continue;
+    const members = Array.from(relation.getElementsByTagName('member')).map((member) => ({
+      type: (member.getAttribute('type') ?? 'node') as 'node' | 'way' | 'relation',
+      ref: Number(member.getAttribute('ref')),
+      role: member.getAttribute('role') ?? '',
+    }));
+    graph.set({ ...createRelation(id, members, tagsFrom(relation)), ...metaAttributes(relation) });
+  }
+  return graph;
+}
+
+export function elementToXml(element: OsmElement, indent = '    ', includeVersion = true): string {
+  const meta = `id="${element.id}"${includeVersion ? ` version="${element.version}"` : ''}${
+    element.changeset ? ` changeset="${element.changeset}"` : ''
+  }`;
+  const tags = tagsToXml(element.tags, `${indent}  `);
+  if (element.type === 'node') {
+    return `${indent}<node ${meta} lat="${element.lat.toFixed(7)}" lon="${element.lon.toFixed(7)}">${
+      tags ? `\n${tags}\n${indent}` : ''
+    }</node>`;
+  }
+  if (element.type === 'way') {
+    const nds = element.nodes.map((ref) => `${indent}  <nd ref="${ref}"/>`).join('\n');
+    return `${indent}<way ${meta}>${nds ? `\n${nds}` : ''}${tags ? `\n${tags}` : ''}\n${indent}</way>`;
+  }
+  const members = element.members
+    .map((m) => `${indent}  <member type="${m.type}" ref="${m.ref}" role="${escapeXml(m.role)}"/>`)
+    .join('\n');
+  return `${indent}<relation ${meta}>${members ? `\n${members}` : ''}${tags ? `\n${tags}` : ''}\n${indent}</relation>`;
+}
+
+/** Build the <osmChange> document for changeset upload. */
+export function serializeOsmChange(changes: Change[], changesetId: number): string {
+  const sections = ([['create', 'create'], ['update', 'modify'], ['delete', 'delete']] as const)
+    .map(([action, section]) => {
+      const typeOrder: ElementRef['type'][] =
+        action === 'delete' ? ['relation', 'way', 'node'] : ['node', 'way', 'relation'];
+      const elements = changes
+        .filter((change) => change.action === action)
+        .sort((a, b) => typeOrder.indexOf(a.element.type) - typeOrder.indexOf(b.element.type));
+      if (elements.length === 0) return '';
+      const withChangeset = elements.map((change) => ({
+        ...change.element,
+        changeset: changesetId,
+      })) as OsmElement[];
+      const attributes = action === 'delete' ? ' if-unused="true"' : '';
+      return `  <${section}${attributes}>\n${withChangeset
+        .map((element) => elementToXml(element, '    ', action !== 'create'))
+        .join('\n')}\n  </${section}>`;
+    })
+    .filter(Boolean);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<osmChange version="0.6" generator="QuickEdit">\n${sections.join('\n')}\n</osmChange>`;
+}
+
+export function serializeChangesetTags(tags: Tags): string {
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<osm version="0.6" generator="QuickEdit">\n  <changeset>\n${tagsToXml(tags, '    ')}\n  </changeset>\n</osm>`;
+}
+
+/** Full OSM document, used for local file export and import round-trips. */
+export function serializeOsmDocument(graph: Graph): string {
+  const elements = [...graph.all()]
+    .map((element) => elementToXml(element, '  '))
+    .join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<osm version="0.6" generator="QuickEdit">\n${elements}\n</osm>`;
+}
+
+export interface DiffResult {
+  type: ElementRef['type'];
+  oldId: OsmId;
+  newId?: OsmId;
+  version?: number;
+}
+
+/** Parse the <diffResult> returned by changeset upload. */
+export function parseDiffResult(text: string): DiffResult[] {
+  const doc = new DOMParser().parseFromString(text, 'text/xml');
+  if (doc.querySelector('parsererror')) throw new Error('Invalid diffResult XML from OSM API');
+  return Array.from(doc.documentElement.children)
+    .filter((child) => ['node', 'way', 'relation'].includes(child.tagName))
+    .map((child) => ({
+      type: child.tagName as ElementRef['type'],
+      oldId: Number(child.getAttribute('old_id')),
+      ...(child.getAttribute('new_id') ? { newId: Number(child.getAttribute('new_id')) } : {}),
+      ...(child.getAttribute('new_version')
+        ? { version: Number(child.getAttribute('new_version')) }
+        : child.getAttribute('version')
+          ? { version: Number(child.getAttribute('version')) }
+          : {}),
+    }));
+}
+
+/** Apply diffResult ids/versions to a graph (new objects get their server ids). */
+export function applyDiffResult(graph: Graph, result: DiffResult[]): Graph {
+  const next = new Graph();
+  const idMap = new Map<string, OsmId>();
+  for (const entry of result) {
+    if (entry.newId !== undefined) idMap.set(`${entry.type}/${entry.oldId}`, entry.newId);
+  }
+  const mapRef = (type: RelationMember['type'], id: OsmId): OsmId => idMap.get(`${type}/${id}`) ?? id;
+  const versionOf = (element: OsmElement): number =>
+    result.find((entry) => entry.type === element.type && entry.oldId === element.id)?.version ?? element.version;
+
+  for (const element of graph.all()) {
+    const id = mapRef(element.type, element.id);
+    if (element.type === 'node') {
+      next.set({ ...element, id, version: versionOf(element) });
+    } else if (element.type === 'way') {
+      next.set({ ...element, id, version: versionOf(element), nodes: element.nodes.map((ref) => mapRef('node', ref)) });
+    } else {
+      next.set({
+        ...element,
+        id,
+        version: versionOf(element),
+        members: element.members.map((member) => ({ ...member, ref: mapRef(member.type, member.ref) })),
+      });
+    }
+  }
+  return next;
+}

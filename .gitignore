@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+.vite/
+*.tsbuildinfo
+public/wasm/
+
+# Rust
+target/
+crates/*/target/
+Cargo.lock
+
+# Local configuration and runtime state
+.env
+.env.*
+!.env.example
+*.local
+quickedit-*.osm
+quickedit-*.xml
+
+# Editors and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

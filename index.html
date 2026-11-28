@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#7c3aed" />
+    <meta
+      name="description"
+      content="QuickEdit is a friendly, powerful open-source editor for OpenStreetMap — iD's warmth, Rapid's tooling and JOSM's depth in one violet interface."
+    />
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+    <title>QuickEdit — map with care, map with joy</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="brand" href="#top" aria-label="QuickEdit home">
+          <img src="./assets/logo.svg" alt="QuickEdit" width="150" height="39" />
+        </a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="#features">Features</a>
+          <a href="#story">Why QuickEdit</a>
+          <a href="#open">Open source</a>
+          <a class="nav-cta" href="./editor.html">Open editor <span aria-hidden="true">→</span></a>
+        </nav>
+        <button class="nav-toggle qe-btn ghost icon" id="navToggle" aria-label="Toggle menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div class="hero-glow" aria-hidden="true"></div>
+        <div class="wrap hero-inner">
+          <div class="hero-copy">
+            <span class="qe-chip">✨ Experimental · built in the open</span>
+            <h1>Map with care.<br /><em>Map with joy.</em></h1>
+            <p>
+              QuickEdit brings the friendliness of <strong>iD</strong>, the smart tooling of
+              <strong>Rapid</strong> and the depth of <strong>JOSM</strong> together in one calm,
+              violet workspace. For beginners and power mappers alike.
+            </p>
+            <div class="hero-actions">
+              <a class="qe-btn hero-cta" href="./editor.html">
+                Start mapping <span aria-hidden="true">→</span>
+              </a>
+              <a class="qe-btn secondary" href="#story">See what makes it different</a>
+            </div>
+            <div class="hero-facts">
+              <span>🗺️ Free &amp; global imagery</span>
+              <span>🦀 Rust + WebAssembly core</span>
+              <span>🔐 OSM OAuth 2.0</span>
+            </div>
+          </div>
+
+          <div class="hero-preview" aria-label="Preview of the QuickEdit editor">
+            <div class="preview-window">
+              <div class="preview-titlebar">
+                <span class="dots"><i></i><i></i><i></i></span>
+                <span class="preview-title">QuickEdit — Map</span>
+                <span class="preview-live">● live</span>
+              </div>
+              <div class="preview-body">
+                <aside class="preview-tools">
+                  <span class="tool active" title="Select">↖</span>
+                  <span class="tool" title="Add node">◉</span>
+                  <span class="tool" title="Draw line">╱</span>
+                  <span class="tool" title="Add area">▱</span>
+                  <span class="tool" title="Delete">⌫</span>
+                </aside>
+                <div class="preview-map">
+                  <div class="preview-grid"></div>
+                  <svg class="preview-ways" viewBox="0 0 520 340" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M20 250 C90 210 120 260 180 205 S300 160 350 100 S450 80 520 40" class="road major" />
+                    <path d="M60 40 L110 120 L180 205 L230 300" class="road" />
+                    <path d="M180 205 L300 160 L350 240 L450 220" class="road" />
+                    <path d="M300 160 L330 60 L410 40" class="road thin" />
+                    <rect x="360" y="240" width="90" height="60" rx="6" class="building" />
+                    <rect x="80" y="260" width="60" height="44" rx="6" class="building" />
+                    <g class="nodes">
+                      <circle cx="180" cy="205" r="6" /><circle cx="300" cy="160" r="6" />
+                      <circle cx="350" cy="100" r="6" /><circle cx="230" cy="300" r="6" />
+                    </g>
+                    <circle cx="180" cy="205" r="14" class="selected" />
+                  </svg>
+                  <div class="preview-tooltip"><strong>Café ☕</strong><span>amenity = cafe</span></div>
+                  <div class="preview-attribution">© OpenStreetMap contributors</div>
+                </div>
+                <aside class="preview-panel">
+                  <div class="panel-heading">Tags <span>4</span></div>
+                  <div class="field"><label>amenity</label><span>cafe</span></div>
+                  <div class="field"><label>name</label><span>Leaf &amp; Bean</span></div>
+                  <div class="field"><label>outdoor_seating</label><span>yes</span></div>
+                  <div class="panel-heading spaced">Validation <span class="ok">✓</span></div>
+                  <div class="validation-line">No issues here — nice work!</div>
+                  <button class="preview-save">Save changes</button>
+                </aside>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap feature-strip" id="features" aria-label="Highlights">
+        <article><span class="feature-icon">🎯</span><h3>Gentle learning curve</h3><p>Friendly presets and plain-language tags from iD, so your first edit feels easy.</p></article>
+        <article><span class="feature-icon">⚡</span><h3>Fast, focused tools</h3><p>Rapid-style workflows that keep you in flow: fewer clicks, clearer feedback.</p></article>
+        <article><span class="feature-icon">🧰</span><h3>Real depth</h3><p>JOSM-inspired validation, filters, relations and batch actions when you need them.</p></article>
+      </section>
+
+      <section class="story" id="story">
+        <div class="wrap story-inner">
+          <div class="story-intro">
+            <span class="qe-chip">The best of three worlds</span>
+            <h2>Three great editors.<br />One thoughtful workspace.</h2>
+            <p>
+              Instead of choosing between simple and powerful, QuickEdit is designed to grow
+              with you. Begin with a node, end with a fully validated changeset.
+            </p>
+          </div>
+          <div class="story-cards">
+            <div class="story-card id">
+              <div class="card-top"><span class="badge">iD</span><span class="card-icon">🌱</span></div>
+              <h3>Warm &amp; welcoming</h3>
+              <p>Clear presets, a guided tag editor, helpful hints and a UI that never shouts at you.</p>
+              <ul><li>Preset-driven tagging</li><li>Gentle validation messages</li><li>Clean, spacious layout</li></ul>
+            </div>
+            <div class="story-card rapid">
+              <div class="card-top"><span class="badge">Rapid</span><span class="card-icon">🚀</span></div>
+              <h3>Smart &amp; speedy</h3>
+              <p>Modern mapping patterns, QA-first checks and imagery that just works anywhere on Earth.</p>
+              <ul><li>Global free imagery</li><li>Quality checks in context</li><li>Keyboard-first tools</li></ul>
+            </div>
+            <div class="story-card josm">
+              <div class="card-top"><span class="badge">JOSM</span><span class="card-icon">🧭</span></div>
+              <h3>Deep &amp; capable</h3>
+              <p>Enterprise-grade editing: filters, relations, conflict handling and a serious data model.</p>
+              <ul><li>Search &amp; filters</li><li>Relations &amp; advanced tags</li><li>Undo/redo you can trust</li></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="wrap workflow">
+        <div class="workflow-copy">
+          <span class="qe-chip">How it works</span>
+          <h2>From a fresh map to a finished changeset</h2>
+          <p>Every step is transparent. You stay in control of what leaves your browser.</p>
+          <a class="qe-btn" href="./editor.html">Try the editor <span aria-hidden="true">→</span></a>
+        </div>
+        <ol class="workflow-steps">
+          <li><span>1</span><div><strong>Explore</strong><p>Pick from free global imagery and OSM map tiles.</p></div></li>
+          <li><span>2</span><div><strong>Edit</strong><p>Add nodes, lines, areas and tags with instant validation.</p></div></li>
+          <li><span>3</span><div><strong>Review</strong><p>See a clear diff of every change before uploading.</p></div></li>
+          <li><span>4</span><div><strong>Share</strong><p>Sign in with OSM OAuth2 and upload a commented changeset.</p></div></li>
+        </ol>
+      </section>
+
+      <section class="open" id="open">
+        <div class="wrap open-inner">
+          <div class="open-copy">
+            <span class="qe-chip">Free software, forever</span>
+            <h2>Yours to read, change and share.</h2>
+            <p>
+              QuickEdit is licensed under GPL-3.0-or-later. No telemetry, no proprietary
+              lock-in, no surprise paywall — just a map editor built by mappers.
+            </p>
+            <div class="open-actions">
+              <a class="qe-btn" href="https://github.com/quickedit/quickedit" rel="noopener">View on GitHub</a>
+              <a class="qe-btn secondary" href="./CONTRIBUTING.md">Contribute</a>
+            </div>
+          </div>
+          <div class="open-status">
+            <div class="status-card">
+              <div class="status-row"><span class="status-dot"></span><strong>Experimental</strong><span class="status-now">you are here</span></div>
+              <div class="status-bar"><i></i></div>
+              <div class="status-labels"><span>Experimental</span><span>Alpha</span><span>Beta</span><span>1.0</span></div>
+              <p>We only call it done when the Rust core, API, OAuth2, editing tools and upload flow all work end to end.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <div>
+          <img src="./assets/logo.svg" alt="QuickEdit" width="132" height="35" />
+          <p>Map with care. Map with joy.</p>
+        </div>
+        <nav aria-label="Footer navigation">
+          <a href="./editor.html">Editor</a>
+          <a href="./README.md">README</a>
+          <a href="./CONTRIBUTING.md">Contribute</a>
+          <a href="./SECURITY.md">Security</a>
+          <a href="./PRIVACY.md">Privacy</a>
+          <a href="./IMAGERY.md">Imagery</a>
+        </nav>
+        <p class="footer-note">
+          © OpenStreetMap contributors. QuickEdit is independent and not affiliated with OSMF, Meta, iD or JOSM.
+        </p>
+      </div>
+    </footer>
+
+    <script type="module" src="./src/landing/main.ts"></script>
+  </body>
+</html>

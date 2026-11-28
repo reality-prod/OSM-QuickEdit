@@ -1,0 +1,249 @@
+import type { OAuthEndpoints } from './oauth';
+import { Graph } from '../core/graph';
+import { bboxArea } from '../core/geometry';
+import { type Bounds, type Change, type ElementType, type OsmId, type Tags } from '../core/types';
+import { parseDiffResult, parseOsmXml, serializeChangesetTags, serializeOsmChange, type DiffResult } from '../core/xml';
+
+export class OsmApiError extends Error {
+  readonly status: number;
+  readonly body: string;
+
+  constructor(message: string, status: number, body = '') {
+    super(message);
+    this.name = 'OsmApiError';
+    this.status = status;
+    this.body = body;
+  }
+}
+
+export class OsmConflictError extends OsmApiError {
+  readonly conflicts: DiffResult[];
+
+  constructor(message: string, status: number, body: string, conflicts: DiffResult[]) {
+    super(message, status, body);
+    this.name = 'OsmConflictError';
+    this.conflicts = conflicts;
+  }
+}
+
+export interface ApiCapabilities {
+  maxWayNodes: number;
+  maxChangesetElements: number;
+  status: { database: string; api: string; gpx: string };
+  imageryBlacklist: RegExp[];
+}
+
+export interface OsmUser {
+  id: number;
+  displayName: string;
+  changesets: number;
+}
+
+export interface OsmChangesetInfo {
+  id: number;
+  tags: Tags;
+  open: boolean;
+  user?: string;
+  createdAt?: string;
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'PUT' | 'POST' | 'DELETE';
+  body?: string;
+  auth?: boolean;
+  retries?: number;
+  signal?: AbortSignal;
+}
+
+const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** OSM API v0.6 client. Every network request to OSM goes through this class. */
+export class OsmApiClient {
+  constructor(
+    readonly endpoints: OAuthEndpoints,
+    readonly getAccessToken: () => string | undefined = () => undefined,
+    readonly fetchImpl: typeof fetch = fetch.bind(globalThis),
+  ) {}
+
+  private async request<T = string>(path: string, options: RequestOptions = {}): Promise<T> {
+    const { method = 'GET', body, auth = false, retries = 2, signal } = options;
+    const headers: Record<string, string> = {
+      Accept: 'application/xml, text/xml, application/json',
+    };
+    if (body) headers['Content-Type'] = 'text/xml; charset=utf-8';
+    if (auth) {
+      const token = this.getAccessToken();
+      if (!token) throw new OsmApiError('Sign in with OpenStreetMap before uploading changes.', 401);
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    for (let attempt = 0; ; attempt++) {
+      let response: Response;
+      try {
+        response = await this.fetchImpl(`${this.endpoints.api}${path}`, { method, headers, body, signal });
+      } catch (error) {
+        if (attempt < retries && !signal?.aborted) {
+          await wait(300 * 2 ** attempt);
+          continue;
+        }
+        throw new OsmApiError(`Network error: ${(error as Error).message}`, 0);
+      }
+
+      if (response.ok) {
+        const text = await response.text();
+        return (response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text) as T;
+      }
+
+      const text = await response.text();
+      if (response.status === 429 && attempt < retries) {
+        const retryAfter = Number(response.headers.get('retry-after') ?? 2);
+        await wait(Math.min(retryAfter, 30) * 1000);
+        continue;
+      }
+      if (response.status === 409 && path.includes('/upload')) {
+        let conflicts: DiffResult[] = [];
+        try {
+          conflicts = parseDiffResult(text);
+        } catch {
+          // Some servers return plain text for conflicts.
+        }
+        throw new OsmConflictError('Another mapper changed these objects in the meantime.', 409, text, conflicts);
+      }
+      const reason = text.trim().slice(0, 300) || response.statusText;
+      throw new OsmApiError(`OSM API ${response.status}: ${reason}`, response.status, text);
+    }
+  }
+
+  /** Download all OSM objects in a bounding box (max ~0.25 square degrees). */
+  async downloadMap(bounds: Bounds): Promise<Graph> {
+    if (bounds.minLat > bounds.maxLat || bounds.minLon > bounds.maxLon) {
+      throw new Error('Invalid bounding box.');
+    }
+    if (bboxArea(bounds) > 0.25) {
+      throw new Error('That area is too large for the OSM map API. Zoom in and download a smaller area.');
+    }
+    const bbox = [bounds.minLon, bounds.minLat, bounds.maxLon, bounds.maxLat].map((n) => n.toFixed(7)).join(',');
+    const xml = await this.request<string>(`/map?bbox=${bbox}`);
+    return parseOsmXml(xml);
+  }
+
+  async downloadElement(type: ElementType, id: OsmId, full = false): Promise<Graph> {
+    const suffix = full ? '/full' : '';
+    const xml = await this.request<string>(`/${type}/${id}${suffix}`);
+    return parseOsmXml(xml);
+  }
+
+  async downloadMany(type: ElementType, ids: OsmId[]): Promise<Graph> {
+    if (ids.length === 0) return new Graph();
+    const param = `${type}s=${ids.join(',')}`;
+    const xml = await this.request<string>(`/${type}s?${param}`);
+    return parseOsmXml(xml);
+  }
+
+  async getCapabilities(): Promise<ApiCapabilities> {
+    const data = await this.request<{
+      api?: {
+        waynodes?: { maximum?: number };
+        changesets?: { maximum_elements?: number };
+        status?: { database?: string; api?: string; gpx?: string };
+      };
+      policy?: { imagery?: { blacklist?: Array<{ regex: string }> } };
+    }>('/capabilities.json');
+    return {
+      maxWayNodes: data.api?.waynodes?.maximum ?? 2000,
+      maxChangesetElements: data.api?.changesets?.maximum_elements ?? 10_000,
+      status: {
+        database: data.api?.status?.database ?? 'unknown',
+        api: data.api?.status?.api ?? 'unknown',
+        gpx: data.api?.status?.gpx ?? 'unknown',
+      },
+      imageryBlacklist: (data.policy?.imagery?.blacklist ?? []).flatMap((entry) => {
+        try {
+          return [new RegExp(entry.regex)];
+        } catch {
+          return [];
+        }
+      }),
+    };
+  }
+
+  async getUser(): Promise<OsmUser> {
+    const data = await this.request<{
+      user?: { id?: number; display_name?: string; changesets?: { count?: number } };
+    }>('/user/details.json', { auth: true });
+    return {
+      id: data.user?.id ?? 0,
+      displayName: data.user?.display_name ?? 'Mapper',
+      changesets: data.user?.changesets?.count ?? 0,
+    };
+  }
+
+  async getChangeset(id: number): Promise<OsmChangesetInfo | undefined> {
+    try {
+      const data = await this.request<{
+        changeset?: {
+          id?: number;
+          tags?: Tags;
+          open?: boolean;
+          user?: string;
+          created_at?: string;
+        };
+      }>(`/changeset/${id}.json`);
+      const cs = data.changeset;
+      if (!cs) return undefined;
+      return {
+        id: cs.id ?? id,
+        tags: cs.tags ?? {},
+        open: Boolean(cs.open),
+        ...(cs.user ? { user: cs.user } : {}),
+        ...(cs.created_at ? { createdAt: cs.created_at } : {}),
+      };
+    } catch (error) {
+      if (error instanceof OsmApiError && error.status === 404) return undefined;
+      throw error;
+    }
+  }
+
+  async createChangeset(tags: Tags): Promise<number> {
+    const id = await this.request<string>('/changeset/create', {
+      method: 'PUT',
+      body: serializeChangesetTags({ created_by: 'QuickEdit', ...tags }),
+      auth: true,
+    });
+    const parsed = Number(id.trim());
+    if (!Number.isInteger(parsed)) throw new OsmApiError(`Invalid changeset id returned: ${id}`, 500, id);
+    return parsed;
+  }
+
+  /** Upload a diff. Returns the diffResult so local ids/versions can be reconciled. */
+  async uploadChanges(changesetId: number, changes: Change[]): Promise<DiffResult[]> {
+    if (changes.length === 0) return [];
+    const xml = serializeOsmChange(changes, changesetId);
+    const result = await this.request<string>(`/changeset/${changesetId}/upload`, {
+      method: 'POST',
+      body: xml,
+      auth: true,
+    });
+    return parseDiffResult(result);
+  }
+
+  async closeChangeset(changesetId: number): Promise<void> {
+    await this.request<string>(`/changeset/${changesetId}/close`, { method: 'PUT', body: '', auth: true });
+  }
+
+  /** Full changeset lifecycle: open → upload → close (close still runs on failure). */
+  async commit(
+    tags: Tags,
+    changes: Change[],
+  ): Promise<{ changesetId: number; result: DiffResult[] }> {
+    const changesetId = await this.createChangeset(tags);
+    try {
+      const result = await this.uploadChanges(changesetId, changes);
+      return { changesetId, result };
+    } finally {
+      await this.closeChangeset(changesetId).catch(() => {
+        // A close failure should not hide a successful upload. The UI reports it separately.
+      });
+    }
+  }
+}

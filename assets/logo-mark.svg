@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="QuickEdit mark">
+  <title>QuickEdit</title>
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6D28D9"/>
+      <stop offset="0.55" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#C084FC"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="62" height="62" rx="18" fill="url(#g)"/>
+  <path d="M14 43 L26 30 L36 38 L50 21" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="14" cy="43" r="5.5" fill="#fff"/>
+  <circle cx="26" cy="30" r="5.5" fill="#fff"/>
+  <circle cx="36" cy="38" r="5.5" fill="#fff"/>
+  <circle cx="50" cy="21" r="7" fill="#fff"/>
+  <circle cx="50" cy="21" r="3" fill="#7C3AED"/>
+</svg>
