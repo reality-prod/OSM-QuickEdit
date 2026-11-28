@@ -13,6 +13,12 @@ target/
 crates/*/target/
 Cargo.lock
 
+# Local AI agent network runtime state
+.quickedit/
+tools/agents/.venv/
+__pycache__/
+*.py[cod]
+
 # Local configuration and runtime state
 .env
 .env.*

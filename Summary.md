@@ -648,7 +648,13 @@ npm run clean               # dist/caches + public/wasm
 npm run clean:dist
 npm run clean:all           # also node_modules + Rust target
 npm audit
+npm run agents:setup          # Python venv + A2A/MCP dependencies
+npm run agents:up             # MCP + 4 A2A agents + self-maintaining loop
+npm run agents:test           # 7 offline agent-network tests
 ```
+
+Agent network endpoints: MCP `http://127.0.0.1:9275/mcp`; A2A planner/builder/
+reviewer/researcher on ports `9211`-`9214`. See §14 and `tools/agents/README.md`.
 
 Serving a built copy: `python3 -m http.server 8123 --directory dist` then open
 `http://127.0.0.1:8123/editor.html`.
@@ -667,3 +673,78 @@ this document. Detailed transcripts of earlier subagent runs are not retained;
 where a conclusion depends on memory rather than current code, it is marked as
 such. When in doubt, re-read the file named in the index (§2) rather than
 guessing.
+
+---
+
+## 14. Local A2A/MCP agent network (added after the docs commit)
+
+The user asked for a zero-cost network in which Claude, ChatGPT, llama.cpp and
+other agents can cooperate and help maintain QuickEdit. The conclusion reached:
+**A2A is agent-to-agent coordination; MCP is tool/context access.** They are
+complementary. This machine has 4 cores, 15 GB RAM, no GPU and ~303 GB free, so
+Kimi K3 (~528-610 GB GGUFs) is impossible locally; a 7-9B Q4_K_M coder model is
+the realistic optional model. No paid API is required.
+
+### 14.1 What was built
+
+- `tools/agents/mcp_server.py` — FastMCP server (stdio + Streamable HTTP) with
+  `quickedit_summary`, `quickedit_roadmap`, `quickedit_doc`, `repo_status`,
+  task create/list, agent registry join/list, `verify_project`, `search_web`
+  (DuckDuckGo → Bing HTML fallback) and `fetch_webpage`.
+- `tools/agents/agent_server.py` — four real A2A 1.0 endpoints using `a2a-sdk`:
+  planner (9211), builder (9212), reviewer (9213), researcher (9214). Each
+  publishes an Agent Card with capability tags from `capabilities.py`, uses
+  JSON-RPC transport, emits Task/Status/Artifact events and has `/health`.
+- `tools/agents/common.py` — shared queue, atomic claims, artifacts, registry
+  and repository helpers. State lives in `.quickedit/` (git-ignored).
+- `tools/agents/orchestrator.py` — one-cycle or continuous loop. It plans from
+  unchecked `ROADMAP.md` items, delegates by capability tag (registered agents
+  first), runs the reviewer's `npm run verify`, reopens failures and writes a
+  cycle report. **It never edits source, commits or pushes.**
+- `tools/agents/llm.py` — optional OpenAI-compatible adapter. With no env vars
+  the agents use deterministic offline brains; with `QUICKEDIT_LLM_BASE_URL`
+  and `QUICKEDIT_LLM_MODEL` they use a local llama.cpp/Ollama model.
+- `tools/agents/launch.py` + `npm run agents:up` — starts the whole network,
+  waits for `/health` before delegating and restarts crashed children.
+- `opencode.json` and `.mcp.json` — MCP client config for OpenCode/Claude Code.
+- `tools/agents/config/opencode.local-model.example.json` — V2 custom-provider
+  example (`providers` key, `@opencode/ai/providers/openai-compatible`).
+- `tools/agents/README.md` — setup, join protocol, safety boundary and limits.
+- `tools/agents/tests/test_network.py` — 7 offline tests for queue, claims,
+  Agent Cards, routes, routing, HTML stripping and URL scheme refusal.
+
+### 14.2 Join protocol
+
+Any person or AI can implement an A2A endpoint, publish an Agent Card and call
+MCP `agent_join(name, url, tags, description)` (or write a JSON card into
+`.quickedit/a2a-registry/`). Capability tags live in `capabilities.py`; the
+orchestrator prefers role-named cards, then tag matches, then built-ins. A human
+can create work with MCP `agent_task_create(...)` or by dropping a task JSON in
+`.quickedit/a2a-queue/`. Hand-offs carry paths and short artifacts, not files.
+
+### 14.3 Verification evidence
+
+- `tools/agents/.venv/bin/python -m unittest discover -s tools/agents/tests -v`:
+  **7/7 passed** after fixing a test-order assumption and the routing preference.
+- Live localhost smoke: MCP server started on 9275; four A2A cards served at
+  `/.well-known/agent-card.json`; OpenCode-style `create_client()` resolved a
+  card and received a `Task` with `TASK_STATE_COMPLETED` plus an artifact path.
+- Orchestrator cycles produced plan → proposal → review artifacts in
+  `.quickedit/a2a-artifacts/`; a task reached `reviewed` with `npm run verify`
+  evidence. A first routing bug sent review to the builder because `npm-verify`
+  was a shared tag; fixed by preferring role-named cards.
+- A later startup race let the orchestrator call a reviewer before its HTTP
+  server bound; `launch.py` now waits for `/health` and restarts crashed children.
+- Live A2A researcher query returned 5 sources and fetched page text without an
+  API key (DuckDuckGo was challenged, Bing fallback worked).
+- Port collision: 9101 was occupied by an unrelated listener on this host;
+  built-ins moved to 9211-9214 and MCP to 9275.
+- MCP dependency pin matters: `mcp` 2.x renamed `FastMCP` to `MCPServer`;
+  `requirements.txt` pins `mcp>=1.20,<2`.
+
+### 14.4 Honest limits
+
+The offline agents analyse code and write proposals; they do not apply patches,
+push commits or perform the live OSM OAuth round-trip. A small local model adds
+summarisation, not reliability. Keep the human approval gate. Exposing these
+localhost services publicly requires auth and a reverse proxy.

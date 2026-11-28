@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "quickedit": {
+        "type": "remote",
+        "url": "http://127.0.0.1:9275/mcp",
+        "oauth": false
+      }
+    }
+  }
+}
