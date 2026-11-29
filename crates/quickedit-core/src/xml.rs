@@ -448,5 +448,4 @@ mod tests {
         let node_at = delete.find("<node ").unwrap();
         assert!(relation_at < way_at && way_at < node_at);
     }
-
 }
