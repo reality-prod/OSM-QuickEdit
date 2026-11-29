@@ -41,12 +41,16 @@ function metaAttributes(element: Element): {
   };
 }
 
-function tagsFrom(element: Element): Tags {
+function tagsFrom(element: Element, allowedChildren: string[] = []): Tags {
   const tags: Tags = {};
   for (const child of Array.from(element.children)) {
     if (child.tagName === 'tag') {
       const key = child.getAttribute('k');
-      if (key) tags[key] = child.getAttribute('v') ?? '';
+      const value = child.getAttribute('v');
+      if (key === null || value === null) throw new Error('Invalid OSM XML: tag is missing k or v.');
+      tags[key] = value;
+    } else if (!allowedChildren.includes(child.tagName)) {
+      throw new Error(`Invalid OSM XML: unexpected <${child.tagName}> inside <${element.tagName}>.`);
     }
   }
   return tags;
@@ -84,6 +88,14 @@ export function parseOsmXml(text: string): Graph {
     if (!Number.isSafeInteger(parsed.version) || parsed.version < 0) {
       throw new Error('Invalid OSM XML: element has an invalid version.');
     }
+    for (const name of ['version', 'changeset', 'uid']) {
+      const raw = element.getAttribute(name);
+      if (raw !== null && raw.trim() === '') throw new Error(`Invalid OSM XML: element has an empty ${name}.`);
+    }
+    const visible = element.getAttribute('visible');
+    if (visible !== null && visible !== 'true' && visible !== 'false') {
+      throw new Error('Invalid OSM XML: visible must be true or false.');
+    }
     if (parsed.changeset !== undefined && !Number.isSafeInteger(parsed.changeset)) {
       throw new Error('Invalid OSM XML: element has an invalid changeset ID.');
     }
@@ -118,7 +130,7 @@ export function parseOsmXml(text: string): Graph {
       const nodes = Array.from(child.children)
         .filter((element) => element.tagName === 'nd')
         .map((nd) => integerAttribute(nd, 'ref', `way ${id} node reference`));
-      insert({ ...createWay(id, nodes, tagsFrom(child)), ...metadata(child) });
+      insert({ ...createWay(id, nodes, tagsFrom(child, ['nd'])), ...metadata(child) });
     } else if (child.tagName === 'relation') {
       const id = integerAttribute(child, 'id', 'relation');
       const members: RelationMember[] = Array.from(child.children)
@@ -134,7 +146,7 @@ export function parseOsmXml(text: string): Graph {
             role: member.getAttribute('role') ?? '',
           };
         });
-      insert({ ...createRelation(id, members, tagsFrom(child)), ...metadata(child) });
+      insert({ ...createRelation(id, members, tagsFrom(child, ['member'])), ...metadata(child) });
     }
   }
   return graph;
