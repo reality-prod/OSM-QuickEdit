@@ -109,7 +109,7 @@ describe('OSM write retry safety', () => {
 
 describe('OSM upload limits', () => {
   it('rejects a batch above the server limit before creating a changeset', async () => {
-    const fetchImpl = vi.fn(async () =>
+    const fetchImpl = vi.fn(async (_url: string) =>
       jsonResponse({ api: { waynodes: { maximum: 2000 }, changesets: { maximum_elements: 1 } } }),
     );
     const client = new OsmApiClient(endpoints.production, () => 'abc', fetchImpl as unknown as typeof fetch);
@@ -127,7 +127,7 @@ describe('OSM upload limits', () => {
   });
 
   it('rejects ways above the server node limit before creating a changeset', async () => {
-    const fetchImpl = vi.fn(async () =>
+    const fetchImpl = vi.fn(async (_url: string) =>
       jsonResponse({ api: { waynodes: { maximum: 2 }, changesets: { maximum_elements: 100 } } }),
     );
     const client = new OsmApiClient(endpoints.production, () => 'abc', fetchImpl as unknown as typeof fetch);
