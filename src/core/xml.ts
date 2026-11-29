@@ -227,7 +227,7 @@ export function parseDiffResult(text: string): DiffResult[] {
     if (child.tagName !== 'node' && child.tagName !== 'way' && child.tagName !== 'relation') {
       throw new Error(`Unexpected <${child.tagName}> in diffResult.`);
     }
-    const type = child.tagName;
+    const type = child.tagName as ElementRef['type'];
     const oldId = integerAttribute(child, 'old_id', true)!;
     const key = `${type}/${oldId}`;
     if (seen.has(key)) throw new Error(`Duplicate diffResult entry for ${key}.`);
