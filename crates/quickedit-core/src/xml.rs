@@ -273,7 +273,7 @@ pub fn element_to_xml(
 pub fn osm_change_xml(changes: &[Change], changeset_id: Id, generator: &str) -> String {
     let mut sections = Vec::new();
     for action in ["create", "modify", "delete"] {
-        let selected: Vec<&Change> = changes
+        let mut selected: Vec<&Change> = changes
             .iter()
             .filter(|change| {
                 matches!(
@@ -284,6 +284,14 @@ pub fn osm_change_xml(changes: &[Change], changeset_id: Id, generator: &str) -> 
                 )
             })
             .collect();
+        selected.sort_by_key(|change| {
+            let rank = match change.element().kind() {
+                "node" => 0,
+                "way" => 1,
+                _ => 2,
+            };
+            if action == "delete" { 2 - rank } else { rank }
+        });
         if selected.is_empty() {
             continue;
         }
