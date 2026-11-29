@@ -808,9 +808,15 @@ rather than replaced.
 
 ### Still open / not claimed complete
 
-- npm run verify, cargo fmt, Rust tests/clippy, WASM build and browser tests
-  have NOT been run on this branch head. Earlier green checks referenced the
-  pre-overhaul baseline and do not verify these changes.
+- A CI attempt on the first drawing-preview commit
+  (`648c1340ccf44773908ff06d772f1734e4c153b8`) failed: TypeScript found a
+  draft-rendering type mismatch, and `cargo fmt --check` reported formatting
+  in the new Rust validation/XML/WASM code. The TypeScript mismatch and the
+  reported rustfmt changes have since been corrected in follow-up commits;
+  no fresh CI run has yet confirmed those fixes.
+- Full `npm run verify`, Rust tests/clippy, WASM build and browser tests have
+  not been observed passing on the current branch head. Earlier green checks
+  referenced the pre-overhaul baseline and do not verify these changes.
 - A live OAuth download/edit/upload/re-download cycle against the OSM
   development API has not been performed.
 - Conflict UX still needs object-level version comparison and a guided
