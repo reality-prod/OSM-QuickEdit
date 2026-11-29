@@ -88,6 +88,7 @@ const initialEndpoint = OAuth2.savedEndpoint();
 const oauth = new OAuth2(OAuth2.clientIdFor(initialEndpoint), redirectUri, initialEndpoint);
 let api = new OsmApiClient(oauth.config, () => oauth.accessToken);
 const imageryUsed = new Set<string>();
+let imageryBlacklist: RegExp[] = [];
 let account: OsmUser | undefined;
 let pendingPreset: Preset | undefined;
 
@@ -318,6 +319,7 @@ const sidebar = new Sidebar(state, {
     featureLabels: map.featureLabelsEnabled,
     referenceLabels: map.referenceLabelsEnabled,
   }),
+  getImageryBlacklist: () => imageryBlacklist,
   onToggle: (name, value) => {
     if (name === 'autoload') {
       localStorage.setItem(AUTOLOAD_KEY, value ? 'on' : 'off');
@@ -348,6 +350,15 @@ const sidebar = new Sidebar(state, {
       message(`Added ${type}/${id} to the relation.`);
     });
   },
+});
+
+// OSM publishes an imagery blacklist through its capabilities endpoint. Keep it
+// in the layer picker so mappers are not offered sources the API disallows.
+void api.getCapabilities().then((capabilities) => {
+  imageryBlacklist = capabilities.imageryBlacklist;
+  sidebar.render();
+}).catch((reason) => {
+  console.warn('Could not load OSM imagery policy; showing the curated catalogue.', reason);
 });
 
 const dataStatus = byId('dataStatus');
