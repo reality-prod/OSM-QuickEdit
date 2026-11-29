@@ -573,10 +573,10 @@ Commands run and results:
    through the bridge. Rust accepts the same optional map bounds, and the
    editor revalidates after WASM initialization. Regression tests were added;
    they still need a fresh CI run.
-3. **Still open:** the capabilities imagery blacklist is parsed but not
-   enforced in the Layers panel.
-4. **Still open:** autosave stores a view snapshot, but startup restore does
-   not re-apply it to the Leaflet map.
+3. **Closed in the follow-up UI pass:** the Layers panel filters imagery
+   URLs against the OSM capabilities blacklist when the endpoint is available.
+4. **Closed in the follow-up UI pass:** the map restores the dedicated view
+   position saved on map movement, falling back to the autosave snapshot.
 
 The implementation and regression tests are committed, but source changes
 are not proof of a passing build or a live OSM API round-trip.
@@ -595,7 +595,7 @@ are not proof of a passing build or a live OSM API round-trip.
    checkbox): filter by tag/type/selection, bulk tag edit, bulk delete.
 3. **Conflict UX:** exercise live 409 and improve beyond "download latest and
    re-apply manually"; show which objects conflict with versions.
-4. Close the four integration gaps in §9.
+3. Confirm imagery policy behaviour against both production and development API capabilities; the UI filter is best-effort if the capabilities request fails.
 
 ### Beta
 - GeoJSON import/export (OSM XML import/export + autosave already done).
@@ -765,8 +765,8 @@ localhost services publicly requires auth and a reverse proxy.
 - **Labels:** `src/ui/labels.ts` (ranked, collision-avoiding SVG labels) and a CARTO names-only reference
   overlay over aerial imagery (see `IMAGERY.md`).
 - **Batch ops:** select all search matches, bulk tag edit, bulk delete (`editor.html` `#batchBar`).
-- Still open: the live dev-API round-trip, conflict UX beyond "download latest", wiring Rust XML/validation
-  into the API path (§9 gaps 1–2), enforcing the imagery blacklist, restoring the saved view on startup.
+- Still open: the live dev-API round-trip and conflict UX beyond "download latest". Rust XML/validation
+  now use the shared bridge; the imagery blacklist and saved map-view restoration are implemented (see §9).
 
 ---
 
