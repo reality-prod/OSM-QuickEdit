@@ -103,6 +103,38 @@ describe('OSM write retry safety', () => {
     expect(result.changesetId).toBe(42);
     expect(result.result[0]).toMatchObject({ oldId: -1, newId: 99, version: 1 });
     expect(result.closeError).toMatch(/may have received this write/);
-    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    expect(fetchImpl).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('OSM upload limits', () => {
+  it('rejects a batch above the server limit before creating a changeset', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ api: { waynodes: { maximum: 2000 }, changesets: { maximum_elements: 1 } } }),
+    );
+    const client = new OsmApiClient(endpoints.production, () => 'abc', fetchImpl as unknown as typeof fetch);
+    await expect(
+      client.commit(
+        { comment: 'Too many edits' },
+        [
+          { action: 'create', element: createNode(-1, 1, 2) },
+          { action: 'create', element: createNode(-2, 2, 3) },
+        ],
+      ),
+    ).rejects.toThrow(/exceeding the server limit/);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(String(fetchImpl.mock.calls[0][0])).toContain('/capabilities.json');
+  });
+
+  it('rejects ways above the server node limit before creating a changeset', async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ api: { waynodes: { maximum: 2 }, changesets: { maximum_elements: 100 } } }),
+    );
+    const client = new OsmApiClient(endpoints.production, () => 'abc', fetchImpl as unknown as typeof fetch);
+    const way = { type: 'way' as const, id: -3, nodes: [-1, -2, -4], tags: {}, version: 0 };
+    await expect(
+      client.commit({ comment: 'Way too long' }, [{ action: 'create', element: way }]),
+    ).rejects.toThrow(/exceeding the server limit/);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
