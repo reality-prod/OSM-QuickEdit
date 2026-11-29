@@ -68,3 +68,33 @@ QuickEdit is a browser application with a Rust computation core.
 
 See [ROADMAP.md](ROADMAP.md). "Done" is not a single file — it means the Rust
 core, API layer, auth, editing tools, validation and upload flow all work end to end.
+
+## Runtime integrity and API contracts
+
+The module diagram above describes ownership; the following runtime contracts keep the browser graph, the Rust/WASM core and the OpenStreetMap server in sync.
+
+### One computation boundary
+
+`src/wasm/bridge.ts` is the runtime boundary between TypeScript and the Rust/WASM package. It owns initialization, reports the active backend and exposes TypeScript fallbacks. The OSM API client uses the bridge for XML parsing and changeset serialization. `EditorState.validate()` uses the same bridge. After WASM initializes, the editor validates again so startup results from the TypeScript fallback are not mistaken for the final WASM result.
+
+### Atomic local edits
+
+`EditorState.perform()` now applies a mutation to a private graph clone. Only after the operation succeeds is the working graph installed and the previous graph recorded in history. An exception cannot leave a partially changed live graph without an undo entry. No-op operations do not create history entries.
+
+### OSM XML and validation parity
+
+The Rust and TypeScript XML parsers reject malformed roots, duplicate primitive IDs, missing identifiers or references, invalid numeric metadata, and node coordinates outside WGS84. Primitive child records are checked against their containing node, way or relation. Validation rules use stable issue IDs, severities, messages and ordering; the Rust entry point accepts the same optional download bounds as the TypeScript fallback.
+
+### Upload lifecycle and failure semantics
+
+An upload follows this order:
+
+1. Compute a create/modify/delete diff. Creates and modifications are ordered node → way → relation; deletes are ordered relation → way → node.
+2. Block validation errors that reference objects in the submitted diff. Unrelated pre-existing map errors do not block an independent edit.
+3. Read and cache OSM capabilities, then reject an oversized changeset, an overlong way, duplicate changes, or invalid create/update IDs before opening a changeset.
+4. Create the changeset, submit the XML diff once, validate the returned `diffResult`, and require every created or modified object to have a server ID and version before local references are remapped.
+5. Reject conflicting ID remaps instead of overwriting graph objects. A changeset-close failure is reported separately from a successful upload.
+
+Network retries are asymmetric. GET requests may retry transient network failures and 502/503/504 responses; explicit 429 responses may retry using `Retry-After`. A write request that loses its connection is never blindly resent because the server may already have accepted it. The error tells the mapper to check the changeset before manually retrying. An HTTP-success upload with an invalid or incomplete `diffResult` is treated as ambiguous, not safe to retry.
+
+These safeguards do not replace a live OpenStreetMap development-server round-trip; that remains an Alpha release gate.
