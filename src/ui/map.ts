@@ -257,7 +257,7 @@ export class EditorMap {
     if (this.isDrawing()) {
       // Ignore the synthetic second click that precedes Leaflet's dblclick event.
       if (event.originalEvent.detail > 1) return;
-      this.draftTool ??= this.state.tool;
+      this.draftTool ??= this.state.tool === 'area' ? 'area' : 'line';
       this.draftNodes.push(event.latlng);
       this.callbacks.onMessage(
         this.state.tool === 'area'
