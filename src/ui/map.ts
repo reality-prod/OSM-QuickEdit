@@ -57,7 +57,9 @@ export class EditorMap {
   ) {
     this.callbacks = callbacks;
     this.imageryId = localStorage.getItem('quickedit.imagery') ?? 'esri-world-imagery';
-    const view = initialView ?? this.savedView() ?? { lat: 48.8566, lon: 2.3522, zoom: 16 };
+    // The dedicated view key is updated on every map move; the autosave snapshot
+    // only changes after edits, so prefer the fresher map position when available.
+    const view = this.savedView() ?? initialView ?? { lat: 48.8566, lon: 2.3522, zoom: 16 };
     this.map = L.map(container, {
       center: [view.lat, view.lon],
       zoom: view.zoom,
