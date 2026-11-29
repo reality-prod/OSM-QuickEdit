@@ -2,7 +2,8 @@ import type { OAuthEndpoints } from './oauth';
 import { Graph } from '../core/graph';
 import { bboxArea } from '../core/geometry';
 import { type Bounds, type Change, type ElementType, type OsmId, type Tags } from '../core/types';
-import { parseDiffResult, parseOsmXml, serializeChangesetTags, serializeOsmChange, type DiffResult } from '../core/xml';
+import { parseDiffResult, type DiffResult } from '../core/xml';
+import { parseOsmXml, serializeChangesetTags, serializeOsmChange } from '../wasm/bridge';
 
 export class OsmApiError extends Error {
   readonly status: number;
@@ -82,22 +83,45 @@ export class OsmApiClient {
       try {
         response = await this.fetchImpl(`${this.endpoints.api}${path}`, { method, headers, body, signal });
       } catch (error) {
-        if (attempt < retries && !signal?.aborted) {
+        // Read requests are safe to retry. A timed-out write may already have
+        // reached OSM, so retrying it could create duplicate or ambiguous edits.
+        if (method === 'GET' && attempt < retries && !signal?.aborted) {
           await wait(300 * 2 ** attempt);
           continue;
         }
-        throw new OsmApiError(`Network error: ${(error as Error).message}`, 0);
+        const reason = error instanceof Error ? error.message : String(error);
+        if (signal?.aborted) throw new OsmApiError('Request was cancelled.', 0, reason);
+        if (method !== 'GET') {
+          throw new OsmApiError(
+            `Network error during ${method} ${path}. OSM may have received this write; check your changesets before retrying manually. (${reason})`,
+            0,
+            reason,
+          );
+        }
+        throw new OsmApiError(`Network error: ${reason}`, 0, reason);
       }
 
       if (response.ok) {
         const text = await response.text();
-        return (response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text) as T;
+        if (!response.headers.get('content-type')?.includes('json')) return text as T;
+        try {
+          return JSON.parse(text) as T;
+        } catch {
+          throw new OsmApiError('OSM API returned invalid JSON.', response.status, text);
+        }
       }
 
       const text = await response.text();
       if (response.status === 429 && attempt < retries) {
-        const retryAfter = Number(response.headers.get('retry-after') ?? 2);
-        await wait(Math.min(retryAfter, 30) * 1000);
+        const retryHeader = response.headers.get('retry-after');
+        const retrySeconds = retryHeader === null ? 2 : Number(retryHeader);
+        const retryAt = retryHeader && !Number.isFinite(retrySeconds) ? Date.parse(retryHeader) : NaN;
+        const delay = Number.isFinite(retrySeconds)
+          ? retrySeconds * 1000
+          : Number.isFinite(retryAt)
+            ? Math.max(0, retryAt - Date.now())
+            : 300 * 2 ** attempt;
+        await wait(Math.min(delay, 30_000));
         continue;
       }
       if (response.status === 409 && path.includes('/upload')) {
@@ -235,15 +259,29 @@ export class OsmApiClient {
   async commit(
     tags: Tags,
     changes: Change[],
-  ): Promise<{ changesetId: number; result: DiffResult[] }> {
+  ): Promise<{ changesetId: number; result: DiffResult[]; closeError?: string }> {
     const changesetId = await this.createChangeset(tags);
+    let result: DiffResult[];
     try {
-      const result = await this.uploadChanges(changesetId, changes);
+      result = await this.uploadChanges(changesetId, changes);
+    } catch (error) {
+      // The upload result is authoritative. Try to close the changeset, but do
+      // not replace the original upload/conflict error with a close error.
+      await this.closeChangeset(changesetId).catch(() => undefined);
+      throw error;
+    }
+
+    try {
+      await this.closeChangeset(changesetId);
       return { changesetId, result };
-    } finally {
-      await this.closeChangeset(changesetId).catch(() => {
-        // A close failure should not hide a successful upload. The UI reports it separately.
-      });
+    } catch (error) {
+      // Upload succeeded. Surface a cleanup problem to the caller rather than
+      // pretending the entire commit failed and encouraging a duplicate upload.
+      return {
+        changesetId,
+        result,
+        closeError: error instanceof Error ? error.message : String(error),
+      };
     }
   }
 }
