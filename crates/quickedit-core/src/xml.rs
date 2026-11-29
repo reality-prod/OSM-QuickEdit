@@ -227,7 +227,11 @@ pub fn parse_osm_xml(xml: &str) -> Result<Graph, String> {
                         "Invalid OSM XML: primitive ended without a start element.".to_string()
                     })?;
                     if graph.get(element.kind(), element.id()).is_some() {
-                        return Err(format!("Invalid OSM XML: duplicate {} ID {}.", element.kind(), element.id()));
+                        return Err(format!(
+                            "Invalid OSM XML: duplicate {} ID {}.",
+                            element.kind(),
+                            element.id()
+                        ));
                     }
                     graph.insert(element);
                 }
