@@ -65,32 +65,77 @@ export function parseOsmXml(text: string): Graph {
   const root = doc.documentElement;
   if (root.tagName !== 'osm') throw new Error(`Expected <osm> root, got <${root.tagName}>`);
 
+  const integerAttribute = (element: Element, name: string, context: string): number => {
+    const raw = element.getAttribute(name);
+    if (raw === null || raw.trim() === '') throw new Error(`Invalid OSM XML: ${context} is missing ${name}.`);
+    const value = Number(raw);
+    if (!Number.isSafeInteger(value)) throw new Error(`Invalid OSM XML: ${context} has an invalid ${name}.`);
+    return value;
+  };
+  const finiteAttribute = (element: Element, name: string, context: string): number => {
+    const raw = element.getAttribute(name);
+    if (raw === null || raw.trim() === '') throw new Error(`Invalid OSM XML: ${context} is missing ${name}.`);
+    const value = Number(raw);
+    if (!Number.isFinite(value)) throw new Error(`Invalid OSM XML: ${context} has an invalid ${name}.`);
+    return value;
+  };
+  const metadata = (element: Element) => {
+    const parsed = metaAttributes(element);
+    if (!Number.isSafeInteger(parsed.version) || parsed.version < 0) {
+      throw new Error('Invalid OSM XML: element has an invalid version.');
+    }
+    if (parsed.changeset !== undefined && !Number.isSafeInteger(parsed.changeset)) {
+      throw new Error('Invalid OSM XML: element has an invalid changeset ID.');
+    }
+    if (parsed.uid !== undefined && !Number.isSafeInteger(parsed.uid)) {
+      throw new Error('Invalid OSM XML: element has an invalid user ID.');
+    }
+    return parsed;
+  };
   const graph = new Graph();
-  for (const node of Array.from(root.getElementsByTagName('node'))) {
-    const id = Number(node.getAttribute('id'));
-    if (!Number.isFinite(id)) continue;
-    graph.set({
-      ...createNode(id, Number(node.getAttribute('lat')), Number(node.getAttribute('lon')), tagsFrom(node)),
-      ...metaAttributes(node),
-    });
-  }
-  for (const way of Array.from(root.getElementsByTagName('way'))) {
-    const id = Number(way.getAttribute('id'));
-    if (!Number.isFinite(id)) continue;
-    const nodes = Array.from(way.getElementsByTagName('nd'))
-      .map((nd) => Number(nd.getAttribute('ref')))
-      .filter(Number.isFinite);
-    graph.set({ ...createWay(id, nodes, tagsFrom(way)), ...metaAttributes(way) });
-  }
-  for (const relation of Array.from(root.getElementsByTagName('relation'))) {
-    const id = Number(relation.getAttribute('id'));
-    if (!Number.isFinite(id)) continue;
-    const members = Array.from(relation.getElementsByTagName('member')).map((member) => ({
-      type: (member.getAttribute('type') ?? 'node') as 'node' | 'way' | 'relation',
-      ref: Number(member.getAttribute('ref')),
-      role: member.getAttribute('role') ?? '',
-    }));
-    graph.set({ ...createRelation(id, members, tagsFrom(relation)), ...metaAttributes(relation) });
+  const insert = (element: OsmElement): void => {
+    if (graph.has(element.type, element.id)) {
+      throw new Error(`Invalid OSM XML: duplicate ${element.type} ID ${element.id}.`);
+    }
+    graph.set(element);
+  };
+
+  // OSM primitives are direct children of <osm>; their nd/member/tag records
+  // are direct children of each primitive. Restricting traversal to those
+  // levels avoids accidentally accepting nested or unrelated XML elements.
+  for (const child of Array.from(root.children)) {
+    if (child.tagName === 'node') {
+      const context = 'node';
+      const id = integerAttribute(child, 'id', context);
+      const lat = finiteAttribute(child, 'lat', context);
+      const lon = finiteAttribute(child, 'lon', context);
+      if (Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+        throw new Error(`Invalid OSM XML: node ${id} has coordinates outside WGS84 bounds.`);
+      }
+      insert({ ...createNode(id, lat, lon, tagsFrom(child)), ...metadata(child) });
+    } else if (child.tagName === 'way') {
+      const id = integerAttribute(child, 'id', 'way');
+      const nodes = Array.from(child.children)
+        .filter((element) => element.tagName === 'nd')
+        .map((nd) => integerAttribute(nd, 'ref', `way ${id} node reference`));
+      insert({ ...createWay(id, nodes, tagsFrom(child)), ...metadata(child) });
+    } else if (child.tagName === 'relation') {
+      const id = integerAttribute(child, 'id', 'relation');
+      const members: RelationMember[] = Array.from(child.children)
+        .filter((element) => element.tagName === 'member')
+        .map((member) => {
+          const type = member.getAttribute('type');
+          if (type !== 'node' && type !== 'way' && type !== 'relation') {
+            throw new Error(`Invalid OSM XML: relation ${id} has an invalid member type.`);
+          }
+          return {
+            type,
+            ref: integerAttribute(member, 'ref', `relation ${id} member`),
+            role: member.getAttribute('role') ?? '',
+          };
+        });
+      insert({ ...createRelation(id, members, tagsFrom(child)), ...metadata(child) });
+    }
   }
   return graph;
 }
