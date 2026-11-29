@@ -398,4 +398,52 @@ mod tests {
     fn rejects_broken_xml() {
         assert!(parse_osm_xml("<osm><node id='1'").is_err());
     }
+    #[test]
+    fn rejects_wrong_roots_missing_attributes_invalid_coordinates_and_duplicate_ids() {
+        assert!(parse_osm_xml("<not-osm/>").is_err());
+        assert!(parse_osm_xml("<osm><node id='1' lon='0'/></osm>").is_err());
+        assert!(parse_osm_xml("<osm><way id='1'><nd/></way></osm>").is_err());
+        assert!(parse_osm_xml("<osm><node id='1' lat='NaN' lon='0'/></osm>").is_err());
+        assert!(parse_osm_xml(
+            "<osm><node id='1' lat='0' lon='0'/><node id='1' lat='1' lon='1'/></osm>"
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn sorts_primitives_in_dependency_order_inside_osm_change_sections() {
+        let node = crate::osm::new_node(-1, 0.0, 0.0);
+        let way = Element::Way {
+            id: -2,
+            nodes: vec![-1, -1],
+            tags: Tags::new(),
+            meta: Meta::default(),
+        };
+        let relation = Element::Relation {
+            id: -3,
+            members: vec![Member { kind: "way".into(), ref_id: -2, role: String::new() }],
+            tags: Tags::new(),
+            meta: Meta::default(),
+        };
+        let changes = vec![
+            Change::Create { element: relation.clone() },
+            Change::Create { element: way.clone() },
+            Change::Create { element: node.clone() },
+            Change::Delete { element: node },
+            Change::Delete { element: way },
+            Change::Delete { element: relation },
+        ];
+        let xml = osm_change_xml(&changes, 42, "QuickEdit");
+        let create = xml.split("<create>").nth(1).unwrap().split("</create>").next().unwrap();
+        let delete = xml.split("<delete if-unused=\"true\">").nth(1).unwrap().split("</delete>").next().unwrap();
+        let node_at = create.find("<node ").unwrap();
+        let way_at = create.find("<way ").unwrap();
+        let relation_at = create.find("<relation ").unwrap();
+        assert!(node_at < way_at && way_at < relation_at);
+        let relation_at = delete.find("<relation ").unwrap();
+        let way_at = delete.find("<way ").unwrap();
+        let node_at = delete.find("<node ").unwrap();
+        assert!(relation_at < way_at && way_at < node_at);
+    }
+
 }
