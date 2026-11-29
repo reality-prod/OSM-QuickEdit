@@ -56,8 +56,9 @@ pub fn validate_json(graph_json: &str, bounds_json: &str) -> Result<String, JsVa
         None
     } else {
         Some(
-            serde_json::from_str::<validation::Bounds>(bounds_json)
-                .map_err(|error| JsValue::from_str(&format!("Invalid validation bounds: {error}")))?,
+            serde_json::from_str::<validation::Bounds>(bounds_json).map_err(|error| {
+                JsValue::from_str(&format!("Invalid validation bounds: {error}"))
+            })?,
         )
     };
     serde_json::to_string(&validation::validate(&graph, bounds.as_ref()))
