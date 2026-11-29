@@ -222,6 +222,26 @@ async function uploadChanges(): Promise<void> {
     message('Nothing to upload yet — download data or draw something first.');
     return;
   }
+
+  // Block only errors touching this upload; unrelated pre-existing map issues
+  // should not prevent a mapper from submitting an otherwise valid edit.
+  const changedKeys = new Set(changes.map((change) => `${change.element.type}/${change.element.id}`));
+  const blockingIssues = state.issues.filter(
+    (issue) =>
+      issue.severity === 'error' &&
+      issue.refs.some((ref) => changedKeys.has(`${ref.type}/${ref.id}`)),
+  );
+  if (blockingIssues.length) {
+    const refs = blockingIssues.flatMap((issue) => issue.refs);
+    state.select(refs);
+    sidebar.setPanel('validation');
+    showError(
+      'Fix validation errors before upload',
+      blockingIssues.map((issue) => `• ${issue.message}${issue.detail ? `\n  ${issue.detail}` : ''}`).join('\n'),
+    );
+    return;
+  }
+
   if (!oauth.accessToken) {
     openSignIn();
     message('Sign in with OpenStreetMap before uploading.');
