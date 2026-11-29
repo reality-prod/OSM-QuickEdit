@@ -36,7 +36,6 @@ pub struct Bounds {
     pub max_lon: f64,
 }
 
-
 impl Issue {
     fn new(
         id: String,
@@ -174,7 +173,12 @@ pub fn validate(graph: &Graph, bounds: Option<&Bounds>) -> Vec<Issue> {
                         vec![element_ref("way", *id)],
                     ));
                 }
-                if tags.get("building").map(|value| !value.is_empty()).unwrap_or(false) && !element.is_closed() {
+                if tags
+                    .get("building")
+                    .map(|value| !value.is_empty())
+                    .unwrap_or(false)
+                    && !element.is_closed()
+                {
                     issues.push(Issue::new(
                         format!("open-building-{id}"),
                         Severity::Warning,
@@ -195,8 +199,14 @@ pub fn validate(graph: &Graph, bounds: Option<&Bounds>) -> Vec<Issue> {
                 if let Some(highway) = tags.get("highway").filter(|value| !value.is_empty()) {
                     let minor = ["footway", "path", "cycleway", "service", "track", "steps"];
                     if !minor.contains(&highway.as_str())
-                        && !tags.get("name").map(|value| !value.is_empty()).unwrap_or(false)
-                        && !tags.get("ref").map(|value| !value.is_empty()).unwrap_or(false)
+                        && !tags
+                            .get("name")
+                            .map(|value| !value.is_empty())
+                            .unwrap_or(false)
+                        && !tags
+                            .get("ref")
+                            .map(|value| !value.is_empty())
+                            .unwrap_or(false)
                     {
                         issues.push(Issue::new(
                             format!("unnamed-highway-{id}"),
@@ -245,7 +255,11 @@ pub fn validate(graph: &Graph, bounds: Option<&Bounds>) -> Vec<Issue> {
                         vec![element_ref("relation", *id)],
                     ));
                 }
-                if tags.get("type").map(|value| value.is_empty()).unwrap_or(true) {
+                if tags
+                    .get("type")
+                    .map(|value| value.is_empty())
+                    .unwrap_or(true)
+                {
                     issues.push(Issue::new(
                         format!("missing-type-{id}"),
                         Severity::Info,
@@ -297,7 +311,7 @@ pub fn validate(graph: &Graph, bounds: Option<&Bounds>) -> Vec<Issue> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::osm::{new_node, Element, Graph, Meta, Member, Tags};
+    use crate::osm::{new_node, Element, Graph, Member, Meta, Tags};
 
     #[test]
     fn flags_open_building_and_duplicate_nodes_with_stable_ids() {
@@ -326,7 +340,11 @@ mod tests {
         });
         graph.insert(Element::Relation {
             id: 9,
-            members: vec![Member { kind: "way".into(), ref_id: 99, role: String::new() }],
+            members: vec![Member {
+                kind: "way".into(),
+                ref_id: 99,
+                role: String::new(),
+            }],
             tags: Tags::from([("type".into(), "route".into())]),
             meta: Meta::default(),
         });
@@ -339,10 +357,17 @@ mod tests {
     fn flags_edge_nodes_and_invalid_coordinates() {
         let mut graph = Graph::new();
         graph.insert(new_node(1, 0.0, 0.0));
-        let bounds = Bounds { min_lat: -1.0, min_lon: -1.0, max_lat: 1.0, max_lon: 1.0 };
+        let bounds = Bounds {
+            min_lat: -1.0,
+            min_lon: -1.0,
+            max_lat: 1.0,
+            max_lon: 1.0,
+        };
         let issues = validate(&graph, Some(&bounds));
         assert!(issues.iter().any(|issue| issue.id == "edge-node-1"));
         graph.insert(new_node(2, 91.0, 0.0));
-        assert!(validate(&graph, None).iter().any(|issue| issue.id == "invalid-coordinates-2"));
+        assert!(validate(&graph, None)
+            .iter()
+            .any(|issue| issue.id == "invalid-coordinates-2"));
     }
 }
