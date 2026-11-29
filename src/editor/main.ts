@@ -442,8 +442,20 @@ function toggleTheme(): void {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   localStorage.setItem('quickedit.theme', dark ? 'dark' : 'light');
 }
-if (localStorage.getItem('quickedit.theme') === 'dark') document.documentElement.dataset.theme = 'dark';
 byId('themeBtn').addEventListener('click', toggleTheme);
+
+// Collapse / expand the inspector (the toggle is also handy on small screens).
+const inspector = byId('inspector');
+const panelToggle = byId('panelToggle');
+panelToggle.addEventListener('click', () => {
+  const collapsed = inspector.classList.toggle('collapsed');
+  panelToggle.setAttribute('aria-expanded', String(!collapsed));
+});
+for (const tab of document.querySelectorAll<HTMLElement>('.qe-sidebar-tabs [data-panel]')) {
+  tab.addEventListener('click', () => {
+    if (inspector.classList.contains('collapsed')) panelToggle.click();
+  });
+}
 
 loginBtn.addEventListener('click', () => {
   if (oauth.accessToken) {
