@@ -71,3 +71,13 @@ describe('OSM XML', () => {
     expect(changeset).toContain('k="imagery_used" v="Esri World Imagery"');
   });
 });
+
+describe('strict OSM XML import', () => {
+  it('rejects unrelated roots, malformed IDs, missing references and invalid coordinates', () => {
+    expect(() => parseOsmXml('<not-osm/>')).toThrow(/Expected <osm>/);
+    expect(() => parseOsmXml('<osm><node lat="0" lon="0"/></osm>')).toThrow(/missing id/);
+    expect(() => parseOsmXml('<osm><way id="1"><nd/></way></osm>')).toThrow(/missing ref/);
+    expect(() => parseOsmXml('<osm><node id="1" lat="91" lon="0"/></osm>')).toThrow(/WGS84/);
+    expect(() => parseOsmXml('<osm><node id="1" lat="0" lon="0"/><node id="1" lat="1" lon="1"/></osm>')).toThrow(/duplicate/);
+  });
+});
