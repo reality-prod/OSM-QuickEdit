@@ -206,18 +206,42 @@ export interface DiffResult {
 export function parseDiffResult(text: string): DiffResult[] {
   const doc = new DOMParser().parseFromString(text, 'text/xml');
   if (doc.querySelector('parsererror')) throw new Error('Invalid diffResult XML from OSM API');
-  return Array.from(doc.documentElement.children)
-    .filter((child) => ['node', 'way', 'relation'].includes(child.tagName))
-    .map((child) => ({
-      type: child.tagName as ElementRef['type'],
-      oldId: Number(child.getAttribute('old_id')),
-      ...(child.getAttribute('new_id') ? { newId: Number(child.getAttribute('new_id')) } : {}),
-      ...(child.getAttribute('new_version')
-        ? { version: Number(child.getAttribute('new_version')) }
-        : child.getAttribute('version')
-          ? { version: Number(child.getAttribute('version')) }
-          : {}),
-    }));
+  const root = doc.documentElement;
+  if (root.tagName !== 'diffResult') {
+    throw new Error(`Expected <diffResult> response, got <${root.tagName}>.`);
+  }
+
+  const integerAttribute = (element: Element, name: string, required: boolean): number | undefined => {
+    const raw = element.getAttribute(name);
+    if (raw === null) {
+      if (required) throw new Error(`diffResult entry is missing ${name}.`);
+      return undefined;
+    }
+    const value = Number(raw);
+    if (!Number.isSafeInteger(value)) throw new Error(`diffResult entry has an invalid ${name}.`);
+    return value;
+  };
+
+  const seen = new Set<string>();
+  return Array.from(root.children).map((child) => {
+    if (child.tagName !== 'node' && child.tagName !== 'way' && child.tagName !== 'relation') {
+      throw new Error(`Unexpected <${child.tagName}> in diffResult.`);
+    }
+    const type = child.tagName;
+    const oldId = integerAttribute(child, 'old_id', true)!;
+    const key = `${type}/${oldId}`;
+    if (seen.has(key)) throw new Error(`Duplicate diffResult entry for ${key}.`);
+    seen.add(key);
+    const newId = integerAttribute(child, 'new_id', false);
+    const version = integerAttribute(child, 'new_version', false) ?? integerAttribute(child, 'version', false);
+    if (version !== undefined && version < 1) throw new Error(`diffResult entry for ${key} has an invalid version.`);
+    return {
+      type,
+      oldId,
+      ...(newId !== undefined ? { newId } : {}),
+      ...(version !== undefined ? { version } : {}),
+    };
+  });
 }
 
 /** Apply diffResult ids/versions to a graph (new objects get their server ids). */
