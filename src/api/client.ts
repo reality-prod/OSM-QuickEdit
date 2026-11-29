@@ -91,6 +91,8 @@ const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(
 
 /** OSM API v0.6 client. Every network request to OSM goes through this class. */
 export class OsmApiClient {
+  private capabilitiesCache?: ApiCapabilities;
+
   constructor(
     readonly endpoints: OAuthEndpoints,
     readonly getAccessToken: () => string | undefined = () => undefined,
@@ -196,6 +198,7 @@ export class OsmApiClient {
   }
 
   async getCapabilities(): Promise<ApiCapabilities> {
+    if (this.capabilitiesCache) return this.capabilitiesCache;
     const data = await this.request<{
       api?: {
         waynodes?: { maximum?: number };
@@ -204,7 +207,7 @@ export class OsmApiClient {
       };
       policy?: { imagery?: { blacklist?: Array<{ regex: string }> } };
     }>('/capabilities.json');
-    return {
+    this.capabilitiesCache = {
       maxWayNodes: data.api?.waynodes?.maximum ?? 2000,
       maxChangesetElements: data.api?.changesets?.maximum_elements ?? 10_000,
       status: {
@@ -220,6 +223,42 @@ export class OsmApiClient {
         }
       }),
     };
+    return this.capabilitiesCache;
+  }
+
+  /** Reject oversized or malformed diffs before opening a changeset. */
+  private async assertUploadLimits(changes: Change[]): Promise<void> {
+    const capabilities = await this.getCapabilities();
+    if (changes.length > capabilities.maxChangesetElements) {
+      throw new OsmApiError(
+        `This upload contains ${changes.length} objects, exceeding the server limit of ${capabilities.maxChangesetElements}. Split the edit into smaller changesets.`,
+        413,
+      );
+    }
+
+    const seen = new Set<string>();
+    for (const change of changes) {
+      const { type, id } = change.element;
+      const key = `${type}/${id}`;
+      if (seen.has(key)) throw new OsmApiError(`The upload contains duplicate changes for ${key}.`, 400);
+      seen.add(key);
+      if (change.action === 'create' ? id >= 0 : id <= 0) {
+        throw new OsmApiError(
+          `Invalid OSM ID ${id} for ${change.action} ${type}; new objects must use negative IDs and server objects positive IDs.`,
+          400,
+        );
+      }
+      if (
+        change.action !== 'delete' &&
+        change.element.type === 'way' &&
+        change.element.nodes.length > capabilities.maxWayNodes
+      ) {
+        throw new OsmApiError(
+          `Way ${id} contains ${change.element.nodes.length} nodes, exceeding the server limit of ${capabilities.maxWayNodes}.`,
+          413,
+        );
+      }
+    }
   }
 
   async getUser(): Promise<OsmUser> {
@@ -273,6 +312,7 @@ export class OsmApiClient {
   /** Upload a diff. Returns the diffResult so local ids/versions can be reconciled. */
   async uploadChanges(changesetId: number, changes: Change[]): Promise<DiffResult[]> {
     if (changes.length === 0) return [];
+    await this.assertUploadLimits(changes);
     const xml = serializeOsmChange(changes, changesetId);
     const result = await this.request<string>(`/changeset/${changesetId}/upload`, {
       method: 'POST',
@@ -303,6 +343,10 @@ export class OsmApiClient {
     tags: Tags,
     changes: Change[],
   ): Promise<{ changesetId: number; result: DiffResult[]; closeError?: string }> {
+    if (changes.length === 0) throw new OsmApiError('There are no edits to upload.', 400);
+    // Check limits before creating a changeset, so rejected batches do not leave
+    // empty changesets behind. uploadChanges reuses the cached capabilities.
+    await this.assertUploadLimits(changes);
     const changesetId = await this.createChangeset(tags);
     let result: DiffResult[];
     try {
