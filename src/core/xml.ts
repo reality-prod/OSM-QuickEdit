@@ -257,6 +257,9 @@ export function applyDiffResult(graph: Graph, result: DiffResult[]): Graph {
 
   for (const element of graph.all()) {
     const id = mapRef(element.type, element.id);
+    if (next.has(element.type, id)) {
+      throw new Error(`diffResult maps more than one ${element.type} to server ID ${id}.`);
+    }
     if (element.type === 'node') {
       next.set({ ...element, id, version: versionOf(element) });
     } else if (element.type === 'way') {
