@@ -36,11 +36,6 @@ pub struct Bounds {
     pub max_lon: f64,
 }
 
-impl Bounds {
-    fn contains(&self, lat: f64, lon: f64) -> bool {
-        lat >= self.min_lat && lat <= self.max_lat && lon >= self.min_lon && lon <= self.max_lon
-    }
-}
 
 impl Issue {
     fn new(
@@ -250,7 +245,7 @@ pub fn validate(graph: &Graph, bounds: Option<&Bounds>) -> Vec<Issue> {
                         vec![element_ref("relation", *id)],
                     ));
                 }
-                if !tags.contains_key("type") {
+                if tags.get("type").map(|value| value.is_empty()).unwrap_or(true) {
                     issues.push(Issue::new(
                         format!("missing-type-{id}"),
                         Severity::Info,
