@@ -57,19 +57,19 @@ fn meta_from(attrs: &quick_xml::events::BytesStart<'_>) -> Result<Meta, String> 
         visible,
     })
 }
-fn is_primitive(name: &[u8]) -> bool {
-    name == b"node" || name == b"way" || name == b"relation"
+fn is_primitive(name: &str) -> bool {
+    name == "node" || name == "way" || name == "relation"
 }
 
 fn start_element(event: &quick_xml::events::BytesStart<'_>) -> Result<Element, String> {
-    let name = String::from_utf8_lossy(event.name().as_ref()).into_owned();
+    let name = event.name().as_ref().to_owned();
     let id: Id = attr(event, "id")
         .ok_or_else(|| format!("Invalid OSM XML: {name} is missing id."))?
         .parse()
         .map_err(|_| format!("Invalid OSM XML: {name} has an invalid id."))?;
     let meta = meta_from(event)?;
     match event.name().as_ref() {
-        b"node" => {
+        "node" => {
             let lat: f64 = attr(event, "lat")
                 .ok_or_else(|| format!("Invalid OSM XML: node {id} is missing lat."))?
                 .parse()
@@ -91,13 +91,13 @@ fn start_element(event: &quick_xml::events::BytesStart<'_>) -> Result<Element, S
                 meta,
             })
         }
-        b"way" => Ok(Element::Way {
+        "way" => Ok(Element::Way {
             id,
             nodes: Vec::new(),
             tags: Tags::new(),
             meta,
         }),
-        b"relation" => Ok(Element::Relation {
+        "relation" => Ok(Element::Relation {
             id,
             members: Vec::new(),
             tags: Tags::new(),
@@ -112,7 +112,7 @@ fn handle_child(
     current: &mut Option<Element>,
 ) -> Result<(), String> {
     match event.name().as_ref() {
-        b"tag" => {
+        "tag" => {
             let element = current
                 .as_mut()
                 .ok_or_else(|| "Invalid OSM XML: tag outside an element.".to_string())?;
@@ -122,7 +122,7 @@ fn handle_child(
                 attr(event, "v").ok_or_else(|| "Invalid OSM XML: tag is missing v.".to_string())?;
             element.tags_mut().insert(key, value);
         }
-        b"nd" => {
+        "nd" => {
             let Some(Element::Way { nodes, .. }) = current.as_mut() else {
                 return Err("Invalid OSM XML: nd outside a way.".into());
             };
@@ -132,7 +132,7 @@ fn handle_child(
                 .map_err(|_| "Invalid OSM XML: nd has an invalid ref.".to_string())?;
             nodes.push(reference);
         }
-        b"member" => {
+        "member" => {
             let Some(Element::Relation { members, .. }) = current.as_mut() else {
                 return Err("Invalid OSM XML: member outside a relation.".into());
             };
@@ -154,7 +154,7 @@ fn handle_child(
             });
         }
         other => {
-            let name = String::from_utf8_lossy(other).into_owned();
+            let name = other.to_owned();
             return Err(format!(
                 "Invalid OSM XML: unexpected <{name}> inside an OSM primitive."
             ));
@@ -178,7 +178,7 @@ pub fn parse_osm_xml(xml: &str) -> Result<Graph, String> {
         match reader.read_event() {
             Ok(Event::Start(event)) => {
                 if depth == 0 {
-                    if root_seen || event.name().as_ref() != b"osm" {
+                    if root_seen || event.name().as_ref() != "osm" {
                         return Err("Invalid OSM XML: expected a single <osm> root element.".into());
                     }
                     root_seen = true;
@@ -235,7 +235,7 @@ pub fn parse_osm_xml(xml: &str) -> Result<Graph, String> {
                     }
                     graph.insert(element);
                 }
-                if depth == 1 && event.name().as_ref() == b"osm" {
+                if depth == 1 && event.name().as_ref() == "osm" {
                     root_closed = true;
                 }
                 depth -= 1;
