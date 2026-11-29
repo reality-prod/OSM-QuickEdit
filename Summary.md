@@ -591,11 +591,13 @@ are not proof of a passing build or a live OSM API round-trip.
    account, paste the client ID into the Sign-in dialog, download a tiny bbox,
    edit one object, upload, re-download and confirm. This closes the last
    "login/edit/submit/pull/push" checkbox.
-2. **Advanced JOSM-style filters and batch operations** (last "core features"
-   checkbox): filter by tag/type/selection, bulk tag edit, bulk delete.
-3. **Conflict UX:** exercise live 409 and improve beyond "download latest and
+2. **Conflict UX:** exercise live 409 and improve beyond "download latest and
    re-apply manually"; show which objects conflict with versions.
-3. Confirm imagery policy behaviour against both production and development API capabilities; the UI filter is best-effort if the capabilities request fails.
+3. Confirm imagery policy behaviour against both production and development API
+   capabilities; the UI filter is best-effort if the capabilities request fails.
+   
+The JOSM-style search filters and batch tag/delete actions are already implemented
+and marked complete in `ROADMAP.md`.
 
 ### Beta
 - GeoJSON import/export (OSM XML import/export + autosave already done).
