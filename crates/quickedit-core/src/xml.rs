@@ -199,7 +199,7 @@ pub fn parse_osm_xml(xml: &str) -> Result<Graph, String> {
             }
             Ok(Event::Empty(event)) => {
                 if depth == 0 {
-                    if root_seen || event.name().as_ref() != b"osm" {
+                    if root_seen || event.name().as_ref() != "osm" {
                         return Err("Invalid OSM XML: expected a single <osm> root element.".into());
                     }
                     root_seen = true;
