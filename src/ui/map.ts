@@ -393,7 +393,6 @@ export class EditorMap {
     this.overlay.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height}`);
     this.overlay.replaceChildren();
     const changed = this.state.history.changedRefs(this.state.graph);
-    const draftSet = new Set(this.draftNodes);
 
     for (const way of this.state.graph.ofType('way')) {
       const nodes = this.state.graph.wayNodes(way);
@@ -421,7 +420,6 @@ export class EditorMap {
     }
 
     for (const node of this.state.graph.ofType('node')) {
-      if (draftSet.has(node.id)) continue;
       const point = this.map.latLngToContainerPoint([node.lat, node.lon]);
       if (point.x < -20 || point.y < -20 || point.x > rect.width + 20 || point.y > rect.height + 20) continue;
       const circle = svgElement('circle', {
