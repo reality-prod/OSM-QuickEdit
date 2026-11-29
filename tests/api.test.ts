@@ -64,3 +64,32 @@ describe('OsmApiClient', () => {
     await expect(client.getUser()).resolves.toEqual({ id: 12, displayName: 'Mapper', changesets: 3 });
   });
 });
+
+describe('OSM write retry safety', () => {
+  it('does not automatically retry a changeset creation after a network error', async () => {
+    const fetchImpl = vi.fn(async () => {
+      throw new Error('connection reset after sending request');
+    });
+    const client = new OsmApiClient(endpoints.production, () => 'abc', fetchImpl as unknown as typeof fetch);
+
+    await expect(client.createChangeset({ comment: 'Retry safety test' })).rejects.toThrow(/may have received this write/);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a close failure separately after a successful upload', async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      if (url.endsWith('/changeset/create')) return xmlResponse('42');
+      if (url.endsWith('/upload')) {
+        return xmlResponse('<diffResult><node old_id="-1" new_id="99" new_version="1"/></diffResult>');
+      }
+      throw new Error('close connection reset');
+    });
+    const client = new OsmApiClient(endpoints.production, () => 'abc', fetchImpl as unknown as typeof fetch);
+    const result = await client.commit({ comment: 'Test' }, [{ action: 'create', element: createNode(-1, 1, 2) }]);
+
+    expect(result.changesetId).toBe(42);
+    expect(result.result[0]).toMatchObject({ oldId: -1, newId: 99, version: 1 });
+    expect(result.closeError).toMatch(/may have received this write/);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+});
