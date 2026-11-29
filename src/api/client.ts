@@ -136,7 +136,7 @@ export class OsmApiClient {
 
       if (response.ok) {
         const text = await response.text();
-        if (!response.headers.get('content-type')?.includes('json')) return text as T;
+        if (!response.headers.get('content-type')?.toLowerCase().includes('json')) return text as T;
         try {
           return JSON.parse(text) as T;
         } catch {
@@ -145,9 +145,10 @@ export class OsmApiClient {
       }
 
       const text = await response.text();
-      if (response.status === 429 && attempt < retries) {
-        const retryHeader = response.headers.get('retry-after');
-        const retrySeconds = retryHeader === null ? 2 : Number(retryHeader);
+      const retryableReadStatus = method === 'GET' && [502, 503, 504].includes(response.status);
+      if (response.status === 429 && attempt < retries || retryableReadStatus && attempt < retries) {
+        const retryHeader = response.headers.get('retry-after')?.trim();
+        const retrySeconds = retryHeader ? Number(retryHeader) : NaN;
         const retryAt = retryHeader && !Number.isFinite(retrySeconds) ? Date.parse(retryHeader) : NaN;
         const delay = Number.isFinite(retrySeconds)
           ? retrySeconds * 1000
@@ -173,8 +174,17 @@ export class OsmApiClient {
 
   /** Download all OSM objects in a bounding box (max ~0.25 square degrees). */
   async downloadMap(bounds: Bounds): Promise<Graph> {
-    if (bounds.minLat > bounds.maxLat || bounds.minLon > bounds.maxLon) {
-      throw new Error('Invalid bounding box.');
+    const values = [bounds.minLat, bounds.minLon, bounds.maxLat, bounds.maxLon];
+    if (
+      !values.every(Number.isFinite) ||
+      bounds.minLat < -90 ||
+      bounds.maxLat > 90 ||
+      bounds.minLon < -180 ||
+      bounds.maxLon > 180 ||
+      bounds.minLat > bounds.maxLat ||
+      bounds.minLon > bounds.maxLon
+    ) {
+      throw new Error('Invalid bounding box. Coordinates must be finite WGS84 values in southwest-to-northeast order.');
     }
     if (bboxArea(bounds) > 0.25) {
       throw new Error('That area is too large for the OSM map API. Zoom in and download a smaller area.');
@@ -306,7 +316,9 @@ export class OsmApiClient {
       auth: true,
     });
     const parsed = Number(id.trim());
-    if (!Number.isInteger(parsed)) throw new OsmApiError(`Invalid changeset id returned: ${id}`, 500, id);
+    if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+      throw new OsmApiError(`Invalid changeset ID returned by OSM: ${id}`, 502, id);
+    }
     return parsed;
   }
 
