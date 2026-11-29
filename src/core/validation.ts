@@ -237,8 +237,20 @@ export const rules: ValidationRule[] = [
   edgeNodes,
 ];
 
+const missingRelationType: ValidationRule = (graph) =>
+  [...graph.ofType('relation')]
+    .filter((relation) => !relation.tags.type)
+    .map((relation) => ({
+      id: `missing-type-${relation.id}`,
+      severity: 'info' as const,
+      message: `Relation ${Math.abs(relation.id)} has no type tag.`,
+      refs: [ref('relation', relation.id)],
+    }));
+
 export function validateGraph(graph: Graph, bounds?: Bounds): Issue[] {
-  return rules.flatMap((rule) => rule(graph, bounds));
+  return [...rules.flatMap((rule) => rule(graph, bounds)), ...missingRelationType(graph)].sort((a, b) =>
+    a.id.localeCompare(b.id),
+  );
 }
 
 export function issuesFor(issues: Issue[], target: ElementRef): Issue[] {
