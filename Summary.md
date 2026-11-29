@@ -565,21 +565,21 @@ Commands run and results:
 
 ### Integration gaps discovered during this knowledge-base pass
 
-1. `OsmApiClient` imports `parseOsmXml` and `serializeOsmChange` directly from
-   `src/core/xml.ts`; the Rust-backed versions in `src/wasm/bridge.ts`
-   (`parseOsmXml`, `changesetXml`) are exercised by tests/manual checks but not
-   yet used by the upload/download path. Wire them through the bridge to make
-   "Rust processing finished" true in production, not only in tests.
-2. `EditorState.validate()` calls the TypeScript `validateGraph`; the bridge's
-   `validateWithCore()` is unused. Same remedy as above.
-3. `/capabilities` imagery blacklist is parsed but not enforced in the Layers
-   panel.
-4. Autosave stores a `view` snapshot on save, but startup restore does not
-   re-apply it to the Leaflet map.
+1. **Closed in the 2026-11-29 backend overhaul:** the OSM API client now
+   imports OSM parsing and changeset serializers through the shared
+   TypeScript/Rust bridge, with the TypeScript implementation retained as a
+   fallback.
+2. **Closed in the 2026-11-29 backend overhaul:** editor validation now runs
+   through the bridge. Rust accepts the same optional map bounds, and the
+   editor revalidates after WASM initialization. Regression tests were added;
+   they still need a fresh CI run.
+3. **Closed in the follow-up UI pass:** the Layers panel filters imagery
+   URLs against the OSM capabilities blacklist when the endpoint is available.
+4. **Closed in the follow-up UI pass:** the map restores the dedicated view
+   position saved on map movement, falling back to the autosave snapshot.
 
-These are honest gaps, not claims of completeness; they belong in the next
-work batch.
-
+The implementation and regression tests are committed, but source changes
+are not proof of a passing build or a live OSM API round-trip.
 ---
 
 ## 10. Remaining work / next moves (prioritised)
@@ -591,11 +591,13 @@ work batch.
    account, paste the client ID into the Sign-in dialog, download a tiny bbox,
    edit one object, upload, re-download and confirm. This closes the last
    "login/edit/submit/pull/push" checkbox.
-2. **Advanced JOSM-style filters and batch operations** (last "core features"
-   checkbox): filter by tag/type/selection, bulk tag edit, bulk delete.
-3. **Conflict UX:** exercise live 409 and improve beyond "download latest and
+2. **Conflict UX:** exercise live 409 and improve beyond "download latest and
    re-apply manually"; show which objects conflict with versions.
-4. Close the four integration gaps in §9.
+3. Confirm imagery policy behaviour against both production and development API
+   capabilities; the UI filter is best-effort if the capabilities request fails.
+   
+The JOSM-style search filters and batch tag/delete actions are already implemented
+and marked complete in `ROADMAP.md`.
 
 ### Beta
 - GeoJSON import/export (OSM XML import/export + autosave already done).
@@ -765,5 +767,61 @@ localhost services publicly requires auth and a reverse proxy.
 - **Labels:** `src/ui/labels.ts` (ranked, collision-avoiding SVG labels) and a CARTO names-only reference
   overlay over aerial imagery (see `IMAGERY.md`).
 - **Batch ops:** select all search matches, bulk tag edit, bulk delete (`editor.html` `#batchBar`).
-- Still open: the live dev-API round-trip, conflict UX beyond "download latest", wiring Rust XML/validation
-  into the API path (§9 gaps 1–2), enforcing the imagery blacklist, restoring the saved view on startup.
+- Still open: the live dev-API round-trip and conflict UX beyond "download latest". Rust XML/validation
+  now use the shared bridge; the imagery blacklist and saved map-view restoration are implemented (see §9).
+
+---
+
+## 16. Backend overhaul (2026-11-29, branch ui/redesign-dark-mode)
+
+This batch follows the original architecture and agent instructions. The
+original ARCHITECTURE.md was preserved and extended with backend contracts
+rather than replaced.
+
+### Implemented
+
+- EditorState.perform() now mutates a working graph clone and commits only
+  after the operation succeeds. Failed mutations cannot leave a partially
+  changed live graph without a history entry; no-op edits do not create history.
+- OSM API download/upload now uses the shared Rust/WASM bridge for OSM XML
+  parsing and changeset XML serialization. TypeScript fallbacks remain
+  available. Editor validation uses the bridge and reruns after WASM init.
+- Rust validation accepts optional map bounds and mirrors TypeScript checks
+  for invalid coordinates, missing references, invalid tag keys, untagged
+  features, open buildings, unnamed major highways, suspicious/deprecated
+  tags, relation types and edge-of-download nodes.
+- Rust XML parsing rejects invalid roots, incomplete documents, missing or
+  invalid IDs/references, malformed metadata, invalid coordinates, duplicate
+  primitive IDs and unexpected primitive children. TypeScript checks match.
+- Uploads read and cache OSM capabilities, then check changeset size, way
+  node count, duplicate changes and object ID validity before opening a
+  changeset.
+- Successful upload responses are parsed strictly. Every create/modify must
+  return a valid server ID and version; conflicting ID remaps are rejected.
+- A network-ambiguous write is not blindly retried. Read requests can retry
+  transient failures; a changeset-close failure is surfaced separately from
+  a successful upload.
+- Upload validation blocks errors that reference changed objects while
+  allowing unrelated existing map issues.
+- Added regression tests for state transaction atomicity, strict OSM XML
+  parsing, upload retry behavior, cleanup reporting and server upload limits.
+
+### Still open / not claimed complete
+
+- A CI attempt on the first drawing-preview commit
+  (`648c1340ccf44773908ff06d772f1734e4c153b8`) failed: TypeScript found a
+  draft-rendering type mismatch, and `cargo fmt --check` reported formatting
+  in the new Rust validation/XML/WASM code. The TypeScript mismatch and the
+  reported rustfmt changes have since been corrected in follow-up commits;
+  no fresh CI run has yet confirmed those fixes.
+- Full `npm run verify`, Rust tests/clippy, WASM build and browser tests have
+  not been observed passing on the current branch head. Earlier green checks
+  referenced the pre-overhaul baseline and do not verify these changes.
+- A live OAuth download/edit/upload/re-download cycle against the OSM
+  development API has not been performed.
+- Conflict UX still needs object-level version comparison and a guided
+  rebase/re-apply flow.
+- Imagery blacklist enforcement and saved map-view restoration remain open.
+- Snapping/topology editing, relation-editing completeness, large-dataset
+  performance, accessibility, GeoJSON, extension architecture and the rest
+  of the Beta checklist remain separate work.

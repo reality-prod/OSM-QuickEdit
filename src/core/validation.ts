@@ -34,6 +34,16 @@ const invalidKeys: ValidationRule = (graph) => {
   return issues;
 };
 
+const invalidCoordinates: ValidationRule = (graph) =>
+  [...graph.ofType('node')]
+    .filter((node) => !Number.isFinite(node.lat) || !Number.isFinite(node.lon) || Math.abs(node.lat) > 90 || Math.abs(node.lon) > 180)
+    .map((node) => ({
+      id: `invalid-coordinates-${node.id}`,
+      severity: 'error' as const,
+      message: 'Node coordinates are outside valid WGS84 bounds.',
+      refs: [ref('node', node.id)],
+    }));
+
 const orphanNodes: ValidationRule = (graph) => {
   const issues: Issue[] = [];
   for (const node of graph.ofType('node')) {
@@ -225,6 +235,7 @@ const deprecatedTags: ValidationRule = (graph) => {
 
 export const rules: ValidationRule[] = [
   invalidKeys,
+  invalidCoordinates,
   missingNodes,
   shortWays,
   orphanNodes,
@@ -237,8 +248,20 @@ export const rules: ValidationRule[] = [
   edgeNodes,
 ];
 
+const missingRelationType: ValidationRule = (graph) =>
+  [...graph.ofType('relation')]
+    .filter((relation) => !relation.tags.type)
+    .map((relation) => ({
+      id: `missing-type-${relation.id}`,
+      severity: 'info' as const,
+      message: `Relation ${Math.abs(relation.id)} has no type tag.`,
+      refs: [ref('relation', relation.id)],
+    }));
+
 export function validateGraph(graph: Graph, bounds?: Bounds): Issue[] {
-  return rules.flatMap((rule) => rule(graph, bounds));
+  return [...rules.flatMap((rule) => rule(graph, bounds)), ...missingRelationType(graph)].sort((a, b) =>
+    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  );
 }
 
 export function issuesFor(issues: Issue[], target: ElementRef): Issue[] {

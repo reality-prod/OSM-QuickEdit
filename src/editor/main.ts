@@ -88,6 +88,7 @@ const initialEndpoint = OAuth2.savedEndpoint();
 const oauth = new OAuth2(OAuth2.clientIdFor(initialEndpoint), redirectUri, initialEndpoint);
 let api = new OsmApiClient(oauth.config, () => oauth.accessToken);
 const imageryUsed = new Set<string>();
+let imageryBlacklist: RegExp[] = [];
 let account: OsmUser | undefined;
 let pendingPreset: Preset | undefined;
 
@@ -222,6 +223,26 @@ async function uploadChanges(): Promise<void> {
     message('Nothing to upload yet — download data or draw something first.');
     return;
   }
+
+  // Block only errors touching this upload; unrelated pre-existing map issues
+  // should not prevent a mapper from submitting an otherwise valid edit.
+  const changedKeys = new Set(changes.map((change) => `${change.element.type}/${change.element.id}`));
+  const blockingIssues = state.issues.filter(
+    (issue) =>
+      issue.severity === 'error' &&
+      issue.refs.some((ref) => changedKeys.has(`${ref.type}/${ref.id}`)),
+  );
+  if (blockingIssues.length) {
+    const refs = blockingIssues.flatMap((issue) => issue.refs);
+    state.select(refs);
+    sidebar.setPanel('validation');
+    showError(
+      'Fix validation errors before upload',
+      blockingIssues.map((issue) => `• ${issue.message}${issue.detail ? `\n  ${issue.detail}` : ''}`).join('\n'),
+    );
+    return;
+  }
+
   if (!oauth.accessToken) {
     openSignIn();
     message('Sign in with OpenStreetMap before uploading.');
@@ -235,12 +256,16 @@ async function uploadChanges(): Promise<void> {
     defaultSource: '',
     onSubmit: async (tags) => {
       try {
-        const { changesetId, result } = await api.commit(tags, changes);
+        const { changesetId, result, closeError } = await api.commit(tags, changes);
         const reconciled = applyDiffResult(state.graph, result);
         state.acceptServerState(reconciled);
         const host = oauth.endpoint === 'development' ? 'https://master.apis.dev.openstreetmap.org' : 'https://www.openstreetmap.org';
         showUploadSuccess(changesetId, `${host}/changeset/${changesetId}`, changes.length);
-        message(`Uploaded ${changes.length} changes in changeset ${changesetId}.`);
+        message(
+          closeError
+            ? `Uploaded ${changes.length} changes in changeset ${changesetId}, but the changeset close request failed: ${closeError}`
+            : `Uploaded ${changes.length} changes in changeset ${changesetId}.`,
+        );
       } catch (reason) {
         if (reason instanceof OsmConflictError) {
           showConflict(reason.message, () => void downloadArea());
@@ -294,6 +319,7 @@ const sidebar = new Sidebar(state, {
     featureLabels: map.featureLabelsEnabled,
     referenceLabels: map.referenceLabelsEnabled,
   }),
+  getImageryBlacklist: () => imageryBlacklist,
   onToggle: (name, value) => {
     if (name === 'autoload') {
       localStorage.setItem(AUTOLOAD_KEY, value ? 'on' : 'off');
@@ -324,6 +350,15 @@ const sidebar = new Sidebar(state, {
       message(`Added ${type}/${id} to the relation.`);
     });
   },
+});
+
+// OSM publishes an imagery blacklist through its capabilities endpoint. Keep it
+// in the layer picker so mappers are not offered sources the API disallows.
+void api.getCapabilities().then((capabilities) => {
+  imageryBlacklist = capabilities.imageryBlacklist;
+  sidebar.render();
+}).catch((reason) => {
+  console.warn('Could not load OSM imagery policy; showing the curated catalogue.', reason);
 });
 
 const dataStatus = byId('dataStatus');
@@ -582,6 +617,10 @@ document.addEventListener('keydown', (event) => {
 
 void (async () => {
   const backend = await initCore();
+  // The editor may have validated once with the TS fallback during startup.
+  // Re-run validation after WASM becomes available so the active core is used.
+  state.validate();
+  state.notify();
   try {
     const tokens = await oauth.handleCallback();
     if (tokens) message('Signed in with OpenStreetMap. Ready to map!');

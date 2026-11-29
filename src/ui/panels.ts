@@ -21,6 +21,7 @@ export interface SidebarCallbacks {
   onUpload(): void;
   onAddMember(ref: ElementRef): void;
   getToggles(): SidebarToggles;
+  getImageryBlacklist(): RegExp[];
   onToggle(name: keyof SidebarToggles, value: boolean): void;
 }
 
@@ -313,9 +314,17 @@ export class Sidebar {
 
   private layersHtml(): string {
     const current = findImagery(localStorage.getItem('quickedit.imagery') ?? 'esri-world-imagery');
+    const blacklist = this.callbacks.getImageryBlacklist();
+    const isBlocked = (url: string): boolean => blacklist.some((pattern) => {
+      pattern.lastIndex = 0;
+      return pattern.test(url);
+    });
+    const available = imagerySources.filter((source) => !source.url || !isBlocked(source.url));
+    const currentBlocked = Boolean(current.url && isBlocked(current.url));
     return `<div class="panel-section">
-      <div class="panel-title">Imagery & layers <span class="muted">${imagerySources.length}</span></div>
-      ${imagerySources
+      <div class="panel-title">Imagery & layers <span class="muted">${available.length}</span></div>
+      ${currentBlocked ? '<div class="hint-box" style="margin-bottom:10px">The current imagery source is listed as unavailable by the OpenStreetMap API. Choose another background before uploading.</div>' : ''}
+      ${available
         .map(
           (source) => `<div class="layer-item ${source.id === current.id ? 'active' : ''}" data-action="imagery" data-id="${escapeHtml(source.id)}" role="button" tabindex="0">
             <span class="layer-preview">${source.icon}</span>

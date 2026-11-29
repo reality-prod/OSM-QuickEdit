@@ -49,10 +49,19 @@ pub fn diff_summary_json(changes_json: &str) -> Result<String, JsValue> {
 }
 
 #[wasm_bindgen(js_name = validateJson)]
-pub fn validate_json(graph_json: &str) -> Result<String, JsValue> {
+pub fn validate_json(graph_json: &str, bounds_json: &str) -> Result<String, JsValue> {
     let graph =
         Graph::from_json(graph_json).map_err(|error| JsValue::from_str(&error.to_string()))?;
-    serde_json::to_string(&validation::validate(&graph))
+    let bounds = if bounds_json.trim().is_empty() {
+        None
+    } else {
+        Some(
+            serde_json::from_str::<validation::Bounds>(bounds_json).map_err(|error| {
+                JsValue::from_str(&format!("Invalid validation bounds: {error}"))
+            })?,
+        )
+    };
+    serde_json::to_string(&validation::validate(&graph, bounds.as_ref()))
         .map_err(|error| JsValue::from_str(&error.to_string()))
 }
 

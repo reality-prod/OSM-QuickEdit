@@ -1,11 +1,18 @@
 /**
- * Bridge to the Rust core compiled with wasm-bindgen.
- * If public/wasm has not been built, every function falls back to the TypeScript implementation.
+ * Single boundary between the editor and its computation core.
+ *
+ * The Rust/WASM implementation is preferred when initialized. The TypeScript
+ * implementations remain complete fallbacks, so importing the editor or
+ * running tests without a built WASM bundle is still supported.
  */
 import { Graph } from '../core/graph';
-import { type Change, type OsmElement } from '../core/types';
+import { type Bounds, type Change, type OsmElement, type Tags } from '../core/types';
 import { haversine, pointsLength, polygonArea as tsPolygonArea } from '../core/geometry';
-import { parseOsmXml as tsParseOsmXml, serializeOsmChange as tsSerializeOsmChange } from '../core/xml';
+import {
+  parseOsmXml as tsParseOsmXml,
+  serializeChangesetTags as tsSerializeChangesetTags,
+  serializeOsmChange as tsSerializeOsmChange,
+} from '../core/xml';
 import { validateGraph } from '../core/validation';
 
 interface WasmModule {
@@ -15,7 +22,7 @@ interface WasmModule {
   polygonAreaSquareMeters(points: string): number;
   diffJson(base: string, head: string): string;
   diffSummaryJson(changes: string): string;
-  validateJson(graph: string): string;
+  validateJson(graph: string, bounds: string): string;
   osmChangeXml(changes: string, changesetId: bigint): string;
   changesetXml(tags: string): string;
   parseOsmXml(xml: string): string;
@@ -25,10 +32,12 @@ interface WasmModule {
 
 let wasm: WasmModule | null = null;
 let attempted = false;
+let initializationError: string | undefined;
 
+/** Load the generated wasm-bindgen package once. Safe to call more than once. */
 export async function initCore(): Promise<'wasm' | 'typescript'> {
   if (wasm) return 'wasm';
-  if (attempted) return wasm ? 'wasm' : 'typescript';
+  if (attempted) return 'typescript';
   attempted = true;
   try {
     // Resolve against the document, not the JS bundle: the WASM package lives
@@ -38,8 +47,10 @@ export async function initCore(): Promise<'wasm' | 'typescript'> {
     const module = (await import(/* @vite-ignore */ url)) as WasmModule;
     await module.default();
     wasm = module;
+    initializationError = undefined;
     return 'wasm';
-  } catch {
+  } catch (error) {
+    initializationError = error instanceof Error ? error.message : String(error);
     return 'typescript';
   }
 }
@@ -50,6 +61,10 @@ export function coreBackend(): 'wasm' | 'typescript' {
 
 export function coreVersion(): string {
   return wasm?.version() ?? 'TypeScript fallback';
+}
+
+export function coreInitializationError(): string | undefined {
+  return initializationError;
 }
 
 export function distanceMeters(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
@@ -72,7 +87,7 @@ export function computeChanges(base: Graph, head: Graph): Change[] {
     try {
       return JSON.parse(wasm.diffJson(JSON.stringify(base.toArray()), JSON.stringify(head.toArray()))) as Change[];
     } catch {
-      // Fall through to the TypeScript implementation.
+      // A bridge/schema mismatch must never make editing or upload review unavailable.
     }
   }
   const changes: Change[] = [];
@@ -87,43 +102,82 @@ export function computeChanges(base: Graph, head: Graph): Change[] {
     }
   }
   const order = { create: 0, update: 1, delete: 2 };
-  return changes.sort((a, b) => order[a.action] - order[b.action]);
+  const typeOrder = { node: 0, way: 1, relation: 2 };
+  return changes.sort(
+    (a, b) =>
+      order[a.action] - order[b.action] ||
+      (a.action === 'delete' ? -1 : 1) * (typeOrder[a.element.type] - typeOrder[b.element.type]),
+  );
 }
 
-export function validateWithCore(graph: Graph): ReturnType<typeof validateGraph> {
+/** Validate through the active core, preserving the TS fallback contract. */
+export function validateWithCore(graph: Graph, bounds?: Bounds): ReturnType<typeof validateGraph> {
   if (wasm) {
     try {
-      return JSON.parse(wasm.validateJson(JSON.stringify(graph.toArray())));
+      return JSON.parse(
+        wasm.validateJson(JSON.stringify(graph.toArray()), bounds ? JSON.stringify(bounds) : ''),
+      ) as ReturnType<typeof validateGraph>;
     } catch {
-      // Fall through.
+      // Validation must remain available even if a particular WASM call fails.
     }
   }
-  return validateGraph(graph);
+  return validateGraph(graph, bounds);
 }
 
-export function changesetXml(changes: Change[], changesetId: number): string {
+/** Serialize osmChange using Rust when available, with an identical TS fallback. */
+export function serializeOsmChange(changes: Change[], changesetId: number): string {
   if (wasm) {
     try {
       return wasm.osmChangeXml(JSON.stringify(changes), BigInt(changesetId));
     } catch {
-      // Fall through.
+      // Fall through to the complete TypeScript serializer.
     }
   }
   return tsSerializeOsmChange(changes, changesetId);
 }
 
+/** Backwards-compatible name for the original osmChange serializer bridge. */
+export function changesetXml(changes: Change[], changesetId: number): string {
+  return serializeOsmChange(changes, changesetId);
+}
+
+/** Serialize changeset metadata using Rust when available, with a TS fallback. */
+export function serializeChangesetTags(tags: Tags): string {
+  if (wasm) {
+    try {
+      return wasm.changesetXml(JSON.stringify(tags));
+    } catch {
+      // Fall through to the complete TypeScript serializer.
+    }
+  }
+  return tsSerializeChangesetTags(tags);
+}
+
+/** Parse OSM XML using Rust when available, with a strict TS fallback. */
 export function parseOsmXml(xml: string): Graph {
   if (wasm) {
     try {
       const elements = JSON.parse(wasm.parseOsmXml(xml)) as OsmElement[];
       return Graph.from(elements);
     } catch {
-      // Fall through.
+      // Preserve import/download functionality if a runtime-specific parse fails.
     }
   }
   return tsParseOsmXml(xml);
 }
 
 export function escapeXml(value: string): string {
-  return wasm?.escapeXml(value) ?? String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  if (wasm) {
+    try {
+      return wasm.escapeXml(value);
+    } catch {
+      // Use the fallback below.
+    }
+  }
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
 }

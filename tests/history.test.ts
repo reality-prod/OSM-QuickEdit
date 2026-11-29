@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Graph } from '../src/core/graph';
 import { History } from '../src/core/history';
+import { EditorState } from '../src/core/state';
 import { createNode, createWay } from '../src/core/types';
 
 describe('History', () => {
@@ -79,5 +80,31 @@ describe('server data merging', () => {
     expect(state.mergeServerData(server)).toBe(0);
     expect(state.graph.has('node', 7)).toBe(false);
     expect(state.history.changes(state.graph).map((change) => change.action)).toEqual(['delete']);
+  });
+});
+
+describe('atomic editor transactions', () => {
+  it('does not expose a partially applied graph when an operation throws', () => {
+    const state = new EditorState(Graph.from([createNode(1, 1, 1)]));
+    const before = state.graph.toArray();
+
+    expect(() =>
+      state.perform('Broken operation', (graph) => {
+        graph.node(1)!.lat = 42;
+        graph.set(createNode(-1, 2, 2));
+        throw new Error('operation failed');
+      }),
+    ).toThrow('operation failed');
+
+    expect(state.graph.toArray()).toEqual(before);
+    expect(state.history.canUndo).toBe(false);
+  });
+
+  it('does not create history entries for operations that do not change the graph', () => {
+    const state = new EditorState(Graph.from([createNode(1, 1, 1)]));
+    state.perform('No-op', (graph) => {
+      graph.node(1)!.lat = 1;
+    });
+    expect(state.history.canUndo).toBe(false);
   });
 });
