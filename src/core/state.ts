@@ -1,6 +1,6 @@
 import { Graph } from './graph';
 import { History } from './history';
-import { type Issue, validateGraph } from './validation';
+import type { Issue } from './validation';
 import { type Bounds, type ElementRef, cloneElement, elementKey, refKey } from './types';
 import { validateWithCore } from '../wasm/bridge';
 
