@@ -27,21 +27,37 @@ fn attr<'a>(event: &'a quick_xml::events::BytesStart<'a>, name: &str) -> Option<
         .map(|value: Cow<'_, str>| value.into_owned())
 }
 
-fn meta_from(attrs: &quick_xml::events::BytesStart<'_>) -> Meta {
-    Meta {
-        version: attr(attrs, "version")
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0),
-        changeset: attr(attrs, "changeset").and_then(|v| v.parse().ok()),
-        timestamp: attr(attrs, "timestamp"),
-        user: attr(attrs, "user"),
-        uid: attr(attrs, "uid").and_then(|v| v.parse().ok()),
-        visible: attr(attrs, "visible").map(|v| v == "true"),
-    }
+fn parse_attr<T>(event: &quick_xml::events::BytesStart<'_>, name: &str) -> Result<Option<T>, String>
+where
+    T: std::str::FromStr,
+    T::Err: std::fmt::Display,
+{
+    attr(event, name)
+        .map(|raw| {
+            raw.parse::<T>()
+                .map_err(|error| format!("Invalid OSM XML: attribute {name} has an invalid value ({error})."))
+        })
+        .transpose()
 }
 
+fn meta_from(attrs: &quick_xml::events::BytesStart<'_>) -> Result<Meta, String> {
+    let visible = match attr(attrs, "visible").as_deref() {
+        Some("true") => Some(true),
+        Some("false") => Some(false),
+        Some(_) => return Err("Invalid OSM XML: visible must be true or false.".into()),
+        None => None,
+    };
+    Ok(Meta {
+        version: parse_attr::<u32>(attrs, "version")?.unwrap_or(0),
+        changeset: parse_attr::<Id>(attrs, "changeset")?,
+        timestamp: attr(attrs, "timestamp"),
+        user: attr(attrs, "user"),
+        uid: parse_attr::<u64>(attrs, "uid")?,
+        visible,
+    })
+}
 fn is_primitive(name: &[u8]) -> bool {
-    matches!(name, b"node" | b"way" | b"relation")
+    name == b"node" || name == b"way" || name == b"relation"
 }
 
 fn start_element(event: &quick_xml::events::BytesStart<'_>) -> Result<Element, String> {
@@ -50,7 +66,7 @@ fn start_element(event: &quick_xml::events::BytesStart<'_>) -> Result<Element, S
         .ok_or_else(|| format!("Invalid OSM XML: {name} is missing id."))?
         .parse()
         .map_err(|_| format!("Invalid OSM XML: {name} has an invalid id."))?;
-    let meta = meta_from(event);
+    let meta = meta_from(event)?;
     match event.name().as_ref() {
         b"node" => {
             let lat: f64 = attr(event, "lat")
