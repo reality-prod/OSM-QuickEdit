@@ -242,6 +242,7 @@ export class OsmApiClient {
       const key = `${type}/${id}`;
       if (seen.has(key)) throw new OsmApiError(`The upload contains duplicate changes for ${key}.`, 400);
       seen.add(key);
+      if (!Number.isSafeInteger(id)) throw new OsmApiError(`The upload contains an invalid OSM ID for ${key}.`, 400);
       if (change.action === 'create' ? id >= 0 : id <= 0) {
         throw new OsmApiError(
           `Invalid OSM ID ${id} for ${change.action} ${type}; new objects must use negative IDs and server objects positive IDs.`,
