@@ -1,8 +1,8 @@
-//! JOSM/iD-inspired validation rules, implemented over the typed graph.
+//! JOSM/iD-inspired validation rules shared with the TypeScript fallback.
 use crate::osm::{Element, Graph};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Severity {
     Error,
@@ -25,6 +25,21 @@ pub struct Issue {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
     pub refs: Vec<ElementRef>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Bounds {
+    pub min_lat: f64,
+    pub min_lon: f64,
+    pub max_lat: f64,
+    pub max_lon: f64,
+}
+
+impl Bounds {
+    fn contains(&self, lat: f64, lon: f64) -> bool {
+        lat >= self.min_lat && lat <= self.max_lat && lon >= self.min_lon && lon <= self.max_lon
+    }
 }
 
 impl Issue {
@@ -52,12 +67,25 @@ fn element_ref(kind: &str, id: i64) -> ElementRef {
     }
 }
 
-pub fn validate(graph: &Graph) -> Vec<Issue> {
+fn is_used_by_relation(graph: &Graph, kind: &str, id: i64) -> bool {
+    graph.values().any(|element| {
+        matches!(element, Element::Relation { members, .. }
+            if members.iter().any(|member| member.kind == kind && member.ref_id == id))
+    })
+}
+
+/// Validate the graph. Rule IDs, severities, messages and ordering intentionally
+/// mirror src/core/validation.ts so WASM and the TS fallback are interchangeable.
+pub fn validate(graph: &Graph, bounds: Option<&Bounds>) -> Vec<Issue> {
     let mut issues = Vec::new();
 
     for element in graph.values() {
         for key in element.tags().keys() {
-            if key.trim().is_empty() || key.contains(char::is_whitespace) || key.starts_with('=') {
+            if key.trim().is_empty()
+                || key.chars().any(char::is_whitespace)
+                || key.chars().count() > 255
+                || key.starts_with('=')
+            {
                 issues.push(Issue::new(
                     format!("invalid-key-{}-{}", element.key(), key),
                     Severity::Error,
@@ -78,9 +106,9 @@ pub fn validate(graph: &Graph) -> Vec<Issue> {
             Element::Node {
                 id, lat, lon, tags, ..
             } => {
-                let used_by_way = graph.parent_ways(*id).iter().any(|_| true);
-                let is_orphan = !used_by_way && tags.is_empty();
-                if is_orphan && element.version() > 0 {
+                let used_by_way = !graph.parent_ways(*id).is_empty();
+                let used_by_relation = is_used_by_relation(graph, "node", *id);
+                if !used_by_way && !used_by_relation && tags.is_empty() {
                     issues.push(Issue::new(
                         format!("orphan-node-{id}"),
                         Severity::Warning,
@@ -98,6 +126,22 @@ pub fn validate(graph: &Graph) -> Vec<Issue> {
                         vec![element_ref("node", *id)],
                     ));
                 }
+                if let Some(bounds) = bounds {
+                    let margin = 0.00005;
+                    if *lat <= bounds.min_lat + margin
+                        || *lat >= bounds.max_lat - margin
+                        || *lon <= bounds.min_lon + margin
+                        || *lon >= bounds.max_lon - margin
+                    {
+                        issues.push(Issue::new(
+                            format!("edge-node-{id}"),
+                            Severity::Info,
+                            "Node lies at the edge of the downloaded area.".into(),
+                            Some("Check beyond the boundary before connecting features."),
+                            vec![element_ref("node", *id)],
+                        ));
+                    }
+                }
             }
             Element::Way {
                 id, nodes, tags, ..
@@ -111,10 +155,10 @@ pub fn validate(graph: &Graph) -> Vec<Issue> {
                         vec![element_ref("way", *id)],
                     ));
                 }
-                for pair in nodes.windows(2) {
+                for (index, pair) in nodes.windows(2).enumerate() {
                     if pair[0] == pair[1] {
                         issues.push(Issue::new(
-                            format!("duplicate-node-{id}-{}", pair[0]),
+                            format!("duplicate-node-{id}-{}", index + 1),
                             Severity::Error,
                             format!("Way {} visits the same node twice in a row.", id.abs()),
                             None,
@@ -131,7 +175,7 @@ pub fn validate(graph: &Graph) -> Vec<Issue> {
                         format!("missing-nodes-{id}"),
                         Severity::Error,
                         format!("Way {} references {missing} missing node(s).", id.abs()),
-                        Some("Download the missing nodes before uploading."),
+                        Some("Download the missing nodes before uploading this way."),
                         vec![element_ref("way", *id)],
                     ));
                 }
@@ -144,19 +188,43 @@ pub fn validate(graph: &Graph) -> Vec<Issue> {
                         vec![element_ref("way", *id)],
                     ));
                 }
-                if tags.is_empty() && element.version() > 0 {
+                if tags.is_empty() {
                     issues.push(Issue::new(
-                        format!("untagged-way-{id}"),
+                        format!("untagged-way/{id}"),
                         Severity::Warning,
                         format!("Untagged way #{}.", id.abs()),
-                        None,
+                        Some("What is it? Add tags with a preset so other mappers understand it."),
                         vec![element_ref("way", *id)],
                     ));
+                }
+                if let Some(highway) = tags.get("highway") {
+                    let minor = ["footway", "path", "cycleway", "service", "track", "steps"];
+                    if !minor.contains(&highway.as_str())
+                        && !tags.contains_key("name")
+                        && !tags.contains_key("ref")
+                    {
+                        issues.push(Issue::new(
+                            format!("unnamed-highway-{id}"),
+                            Severity::Info,
+                            format!("Major {highway} has no name or reference."),
+                            None,
+                            vec![element_ref("way", *id)],
+                        ));
+                    }
                 }
             }
             Element::Relation {
                 id, members, tags, ..
             } => {
+                if tags.is_empty() {
+                    issues.push(Issue::new(
+                        format!("untagged-relation/{id}"),
+                        Severity::Warning,
+                        format!("Untagged relation #{}.", id.abs()),
+                        Some("What is it? Add tags with a preset so other mappers understand it."),
+                        vec![element_ref("relation", *id)],
+                    ));
+                }
                 if members.is_empty() {
                     issues.push(Issue::new(
                         format!("empty-relation-{id}"),
@@ -195,6 +263,38 @@ pub fn validate(graph: &Graph) -> Vec<Issue> {
         }
     }
 
+    for element in graph.values() {
+        for (key, value) in element.tags() {
+            if ["none", "unknown", "fixme", "todo"]
+                .iter()
+                .any(|candidate| value.trim().eq_ignore_ascii_case(candidate))
+            {
+                issues.push(Issue::new(
+                    format!("suspicious-{}-{key}", element.key()),
+                    Severity::Info,
+                    format!("{key}={value} may need a more specific value."),
+                    None,
+                    vec![element_ref(element.kind(), element.id())],
+                ));
+            }
+            let deprecated = match key.as_str() {
+                "created_by" => Some("Use changeset tags instead."),
+                "tiger:county" => Some("TIGER import tag; usually not needed on new objects."),
+                "source:ref" => Some("Consider a more descriptive source tag."),
+                _ => None,
+            };
+            if deprecated.is_some() {
+                issues.push(Issue::new(
+                    format!("deprecated-{}-{key}", element.key()),
+                    Severity::Info,
+                    format!("Tag “{key}” is deprecated."),
+                    deprecated,
+                    vec![element_ref(element.kind(), element.id())],
+                ));
+            }
+        }
+    }
+
     issues.sort_by(|a, b| a.id.cmp(&b.id));
     issues
 }
@@ -202,36 +302,52 @@ pub fn validate(graph: &Graph) -> Vec<Issue> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::osm::{new_node, Element, Graph, Meta, Tags};
+    use crate::osm::{new_node, Element, Graph, Meta, Member, Tags};
 
     #[test]
-    fn flags_open_building() {
+    fn flags_open_building_and_duplicate_nodes_with_stable_ids() {
         let mut graph = Graph::new();
         graph.insert(new_node(1, 0.0, 0.0));
         graph.insert(new_node(2, 0.0, 1.0));
-        graph.insert(new_node(3, 1.0, 1.0));
         graph.insert(Element::Way {
             id: 4,
-            nodes: vec![1, 2, 3],
+            nodes: vec![1, 1, 2],
             tags: Tags::from([("building".into(), "yes".into())]),
             meta: Meta::default(),
         });
-        let issues = validate(&graph);
+        let issues = validate(&graph, None);
         assert!(issues.iter().any(|issue| issue.id == "open-building-4"));
+        assert!(issues.iter().any(|issue| issue.id == "duplicate-node-4-1"));
     }
 
     #[test]
-    fn flags_duplicate_nodes() {
+    fn reports_missing_nodes_and_relation_members() {
         let mut graph = Graph::new();
-        graph.insert(new_node(1, 0.0, 0.0));
         graph.insert(Element::Way {
-            id: 2,
-            nodes: vec![1, 1],
-            tags: Tags::new(),
+            id: 8,
+            nodes: vec![1, 2],
+            tags: Tags::from([("highway".into(), "residential".into())]),
             meta: Meta::default(),
         });
-        assert!(validate(&graph)
-            .iter()
-            .any(|issue| issue.id.starts_with("duplicate-node-2")));
+        graph.insert(Element::Relation {
+            id: 9,
+            members: vec![Member { kind: "way".into(), ref_id: 99, role: String::new() }],
+            tags: Tags::from([("type".into(), "route".into())]),
+            meta: Meta::default(),
+        });
+        let issues = validate(&graph, None);
+        assert!(issues.iter().any(|issue| issue.id == "missing-nodes-8"));
+        assert!(issues.iter().any(|issue| issue.id == "missing-members-9"));
+    }
+
+    #[test]
+    fn flags_edge_nodes_and_invalid_coordinates() {
+        let mut graph = Graph::new();
+        graph.insert(new_node(1, 0.0, 0.0));
+        let bounds = Bounds { min_lat: -1.0, min_lon: -1.0, max_lat: 1.0, max_lon: 1.0 };
+        let issues = validate(&graph, Some(&bounds));
+        assert!(issues.iter().any(|issue| issue.id == "edge-node-1"));
+        graph.insert(new_node(2, 91.0, 0.0));
+        assert!(validate(&graph, None).iter().any(|issue| issue.id == "invalid-coordinates-2"));
     }
 }
