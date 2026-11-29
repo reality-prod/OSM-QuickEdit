@@ -78,7 +78,7 @@ pub fn validate(graph: &Graph, bounds: Option<&Bounds>) -> Vec<Issue> {
         for key in element.tags().keys() {
             if key.trim().is_empty()
                 || key.chars().any(char::is_whitespace)
-                || key.chars().count() > 255
+                || key.encode_utf16().count() > 255
                 || key.starts_with('=')
             {
                 issues.push(Issue::new(
@@ -174,7 +174,7 @@ pub fn validate(graph: &Graph, bounds: Option<&Bounds>) -> Vec<Issue> {
                         vec![element_ref("way", *id)],
                     ));
                 }
-                if tags.contains_key("building") && !element.is_closed() {
+                if tags.get("building").map(|value| !value.is_empty()).unwrap_or(false) && !element.is_closed() {
                     issues.push(Issue::new(
                         format!("open-building-{id}"),
                         Severity::Warning,
@@ -192,11 +192,11 @@ pub fn validate(graph: &Graph, bounds: Option<&Bounds>) -> Vec<Issue> {
                         vec![element_ref("way", *id)],
                     ));
                 }
-                if let Some(highway) = tags.get("highway") {
+                if let Some(highway) = tags.get("highway").filter(|value| !value.is_empty()) {
                     let minor = ["footway", "path", "cycleway", "service", "track", "steps"];
                     if !minor.contains(&highway.as_str())
-                        && !tags.contains_key("name")
-                        && !tags.contains_key("ref")
+                        && !tags.get("name").map(|value| !value.is_empty()).unwrap_or(false)
+                        && !tags.get("ref").map(|value| !value.is_empty()).unwrap_or(false)
                     {
                         issues.push(Issue::new(
                             format!("unnamed-highway-{id}"),
