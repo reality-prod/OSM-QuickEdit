@@ -98,3 +98,10 @@ An upload follows this order:
 Network retries are asymmetric. GET requests may retry transient network failures and 502/503/504 responses; explicit 429 responses may retry using `Retry-After`. A write request that loses its connection is never blindly resent because the server may already have accepted it. The error tells the mapper to check the changeset before manually retrying. An HTTP-success upload with an invalid or incomplete `diffResult` is treated as ambiguous, not safe to retry.
 
 These safeguards do not replace a live OpenStreetMap development-server round-trip; that remains an Alpha release gate.
+## Map authoring and imagery policy
+
+Line and area vertices remain transient map-tool state while a feature is being drawn. The SVG preview follows the pointer, and an area preview shows its fill and closing edge. Finishing a valid draft creates its nodes and way in one `EditorState.perform()` transaction; cancelling or switching tools discards the draft without leaving orphan nodes or extra undo entries. Lines require at least two vertices and areas at least three.
+
+The editor reads the OpenStreetMap API capabilities document and filters imagery sources that match its published imagery blacklist from the Layers picker. If capabilities cannot be fetched, the curated catalogue remains visible and the limitation is logged; the live API policy still needs to be checked before production upload workflows are signed off.
+
+The map position is saved separately on map movement and also included in autosave snapshots. Startup prefers the dedicated, most recently updated map-position value, then falls back to the autosave snapshot and finally the default view.
