@@ -123,7 +123,10 @@ fn handle_child(
                 .map_err(|_| "Invalid OSM XML: member has an invalid ref.".to_string())?;
             members.push(Member { kind, ref_id, role: attr(event, "role").unwrap_or_default() });
         }
-        _ => {}
+        other => {
+            let name = String::from_utf8_lossy(other).into_owned();
+            return Err(format!("Invalid OSM XML: unexpected <{name}> inside an OSM primitive."));
+        }
     }
     Ok(())
 }
