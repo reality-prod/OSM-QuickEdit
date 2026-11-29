@@ -235,12 +235,16 @@ async function uploadChanges(): Promise<void> {
     defaultSource: '',
     onSubmit: async (tags) => {
       try {
-        const { changesetId, result } = await api.commit(tags, changes);
+        const { changesetId, result, closeError } = await api.commit(tags, changes);
         const reconciled = applyDiffResult(state.graph, result);
         state.acceptServerState(reconciled);
         const host = oauth.endpoint === 'development' ? 'https://master.apis.dev.openstreetmap.org' : 'https://www.openstreetmap.org';
         showUploadSuccess(changesetId, `${host}/changeset/${changesetId}`, changes.length);
-        message(`Uploaded ${changes.length} changes in changeset ${changesetId}.`);
+        message(
+          closeError
+            ? `Uploaded ${changes.length} changes in changeset ${changesetId}, but the changeset close request failed: ${closeError}`
+            : `Uploaded ${changes.length} changes in changeset ${changesetId}.`,
+        );
       } catch (reason) {
         if (reason instanceof OsmConflictError) {
           showConflict(reason.message, () => void downloadArea());
@@ -582,6 +586,10 @@ document.addEventListener('keydown', (event) => {
 
 void (async () => {
   const backend = await initCore();
+  // The editor may have validated once with the TS fallback during startup.
+  // Re-run validation after WASM becomes available so the active core is used.
+  state.validate();
+  state.notify();
   try {
     const tokens = await oauth.handleCallback();
     if (tokens) message('Signed in with OpenStreetMap. Ready to map!');
