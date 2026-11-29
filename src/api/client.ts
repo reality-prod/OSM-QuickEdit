@@ -56,6 +56,37 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
+
+function verifyDiffResult(changes: Change[], result: DiffResult[], responseBody: string): void {
+  const entries = new Map(result.map((entry) => [`${entry.type}/${entry.oldId}`, entry]));
+  for (const change of changes) {
+    if (change.action === 'delete') continue;
+    const key = `${change.element.type}/${change.element.id}`;
+    const entry = entries.get(key);
+    if (!entry || entry.newId === undefined || entry.version === undefined) {
+      throw new OsmApiError(
+        `OSM returned success but its diffResult is missing the new ID/version for ${key}. The server may have accepted the upload; check the changeset before attempting another upload.`,
+        502,
+        responseBody,
+      );
+    }
+    if (change.action === 'create' && (change.element.id >= 0 || entry.newId <= 0)) {
+      throw new OsmApiError(
+        `OSM returned an invalid ID mapping for newly created ${key}. Check the changeset before attempting another upload.`,
+        502,
+        responseBody,
+      );
+    }
+    if (change.action === 'update' && entry.newId !== change.element.id) {
+      throw new OsmApiError(
+        `OSM returned an unexpected ID mapping for modified ${key}. Check the changeset before attempting another upload.`,
+        502,
+        responseBody,
+      );
+    }
+  }
+}
+
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** OSM API v0.6 client. Every network request to OSM goes through this class. */
@@ -248,7 +279,19 @@ export class OsmApiClient {
       body: xml,
       auth: true,
     });
-    return parseDiffResult(result);
+    let parsed: DiffResult[];
+    try {
+      parsed = parseDiffResult(result);
+      verifyDiffResult(changes, parsed, result);
+    } catch (error) {
+      if (error instanceof OsmApiError) throw error;
+      throw new OsmApiError(
+        `OSM accepted the upload request but returned an invalid diffResult. Check the changeset before attempting another upload. ${error instanceof Error ? error.message : String(error)}`,
+        502,
+        result,
+      );
+    }
+    return parsed;
   }
 
   async closeChangeset(changesetId: number): Promise<void> {
