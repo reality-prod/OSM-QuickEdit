@@ -46,6 +46,7 @@ export class EditorMap {
   /** In-progress vertices are view state, not graph entities until commit. */
   private draftNodes: L.LatLng[] = [];
   private draftCursor?: L.LatLng;
+  private draftTool?: 'line' | 'area';
   private callbacks: MapCallbacks;
 
   constructor(
@@ -106,6 +107,11 @@ export class EditorMap {
     // coalesced to one repaint per animation frame.
     let frame = 0;
     this.state.subscribe(() => {
+      if (this.draftTool && this.state.tool !== this.draftTool) {
+        this.draftNodes = [];
+        this.draftCursor = undefined;
+        this.draftTool = undefined;
+      }
       if (frame) return;
       frame = window.requestAnimationFrame(() => {
         frame = 0;
@@ -249,6 +255,7 @@ export class EditorMap {
     if (this.isDrawing()) {
       // Ignore the synthetic second click that precedes Leaflet's dblclick event.
       if (event.originalEvent.detail > 1) return;
+      this.draftTool ??= this.state.tool;
       this.draftNodes.push(event.latlng);
       this.callbacks.onMessage(
         this.state.tool === 'area'
@@ -332,6 +339,7 @@ export class EditorMap {
     });
     this.draftNodes = [];
     this.draftCursor = undefined;
+    this.draftTool = undefined;
     this.state.select([{ type: 'way', id }]);
     this.callbacks.onElementCreated({ type: 'way', id });
     this.callbacks.onMessage(isArea ? 'Area added. Check its tags on the right.' : 'Line added. Check its tags on the right.');
@@ -345,6 +353,7 @@ export class EditorMap {
     // Draft vertices were never inserted into the graph, so cancel is a pure UI action.
     this.draftNodes = [];
     this.draftCursor = undefined;
+    this.draftTool = undefined;
     this.render();
   }
 
