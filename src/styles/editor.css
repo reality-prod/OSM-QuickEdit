@@ -325,9 +325,3 @@ kbd { min-width: 24px; padding: 2px 6px; border: 1px solid var(--panel-line); bo
   .tool-btn { width: 44px; }
   .tool-btn > small { font-size: 9px; }
 }
-
-/* Draft geometry stays responsive while the pointer moves; no graph mutation occurs until finish. */
-.qe-draft-line { fill: none; stroke: var(--accent, #8b5cf6); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; pointer-events: none; filter: drop-shadow(0 1px 2px rgb(0 0 0 / .35)); }
-.qe-draft-area { fill: rgb(139 92 246 / .16); }
-.qe-draft-vertex { fill: var(--panel-solid, #fff); stroke: var(--accent, #8b5cf6); stroke-width: 2.5; vector-effect: non-scaling-stroke; pointer-events: none; }
-.qe-draft-cursor { fill: var(--accent, #8b5cf6); stroke: var(--panel-solid, #fff); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
