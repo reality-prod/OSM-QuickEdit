@@ -2,6 +2,7 @@ import { Graph } from './graph';
 import { History } from './history';
 import { type Issue, validateGraph } from './validation';
 import { type Bounds, type ElementRef, cloneElement, elementKey, refKey } from './types';
+import { validateWithCore } from '../wasm/bridge';
 
 export type Tool = 'select' | 'node' | 'line' | 'area' | 'delete';
 
@@ -46,10 +47,21 @@ export class EditorState {
     if (message) for (const listener of this.messageListeners) listener(message);
   }
 
-  /** Apply an operation as one undoable step. */
+  /**
+   * Apply an operation as one atomic undoable step.
+   *
+   * Mutations run against a private working graph. A failed operation therefore
+   * cannot leave half-applied edits in the live graph without a history entry.
+   */
   perform(label: string, mutation: (graph: Graph) => void): void {
-    const before = this.graph.clone();
-    mutation(this.graph);
+    const before = this.graph;
+    const working = before.clone();
+    mutation(working);
+
+    // Avoid noisy undo entries and redundant redraws for no-op operations.
+    if (JSON.stringify(before.toArray()) === JSON.stringify(working.toArray())) return;
+
+    this.graph = working;
     this.history.record(before, label);
     this.validate();
     this.notify();
@@ -112,10 +124,12 @@ export class EditorState {
   setBounds(bounds: Bounds): void {
     this.bounds = bounds;
     this.validate();
+    this.notify();
   }
 
   validate(): void {
-    this.issues = validateGraph(this.graph, this.bounds);
+    // The bridge picks Rust/WASM after initCore(), otherwise the same TS rules.
+    this.issues = validateWithCore(this.graph, this.bounds);
   }
 
   /**
