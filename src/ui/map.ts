@@ -43,8 +43,9 @@ export class EditorMap {
   private referenceLabels = storedFlag('quickedit.refLabels', true);
   private featureLabels = storedFlag('quickedit.featureLabels', true);
   private imageryId: string;
-  private draftNodes: OsmId[] = [];
-  private draftLine?: SVGPolylineElement;
+  /** In-progress vertices are view state, not graph entities until commit. */
+  private draftNodes: L.LatLng[] = [];
+  private draftCursor?: L.LatLng;
   private callbacks: MapCallbacks;
 
   constructor(
@@ -82,6 +83,16 @@ export class EditorMap {
     this.map.on('move zoom resize', () => this.render());
     this.map.on('moveend zoomend', () => this.saveView());
     this.map.on('click', (event: L.LeafletMouseEvent) => this.handleMapClick(event));
+    this.map.on('mousemove', (event: L.LeafletMouseEvent) => {
+      if (!this.isDrawing() || this.draftNodes.length === 0) return;
+      this.draftCursor = event.latlng;
+      this.render();
+    });
+    this.map.on('mouseout', () => {
+      if (!this.draftCursor) return;
+      this.draftCursor = undefined;
+      this.render();
+    });
     this.map.on('dblclick', (event: L.LeafletMouseEvent) => {
       if (this.isDrawing()) {
         L.DomEvent.stop(event);
@@ -236,11 +247,9 @@ export class EditorMap {
       return;
     }
     if (this.isDrawing()) {
-      let id: OsmId = 0;
-      this.state.perform('Add node', (graph) => {
-        id = addNode(graph, lat, lon);
-      });
-      this.draftNodes.push(id);
+      // Ignore the synthetic second click that precedes Leaflet's dblclick event.
+      if (event.originalEvent.detail > 1) return;
+      this.draftNodes.push(event.latlng);
       this.callbacks.onMessage(
         this.state.tool === 'area'
           ? `Area: ${this.draftNodes.length} nodes. Enter or double-click to finish.`
@@ -309,22 +318,20 @@ export class EditorMap {
 
   finishDrawing(): void {
     if (this.draftNodes.length === 0) return;
-    const nodes = [...this.draftNodes];
-    this.draftNodes = [];
-    if (this.draftLine) {
-      this.draftLine.remove();
-      this.draftLine = undefined;
-    }
-    if (nodes.length < 2) {
-      this.callbacks.onMessage('A line needs at least two nodes.');
-      this.render();
+    const isArea = this.state.tool === 'area';
+    const minimum = isArea ? 3 : 2;
+    if (this.draftNodes.length < minimum) {
+      this.callbacks.onMessage(isArea ? 'An area needs at least three vertices. Keep drawing to add more.' : 'A line needs at least two vertices. Keep drawing to add more.');
       return;
     }
+    const vertices = [...this.draftNodes];
     let id: OsmId = 0;
-    const isArea = this.state.tool === 'area';
     this.state.perform(isArea ? 'Add area' : 'Add line', (graph) => {
+      const nodes = vertices.map((point) => addNode(graph, point.lat, point.lng));
       id = isArea ? addArea(graph, nodes, { building: 'yes' }) : addWay(graph, nodes, { highway: 'residential' });
     });
+    this.draftNodes = [];
+    this.draftCursor = undefined;
     this.state.select([{ type: 'way', id }]);
     this.callbacks.onElementCreated({ type: 'way', id });
     this.callbacks.onMessage(isArea ? 'Area added. Check its tags on the right.' : 'Line added. Check its tags on the right.');
@@ -335,16 +342,10 @@ export class EditorMap {
       this.state.clearSelection();
       return;
     }
-    // Remove draft nodes that were only created for this line.
-    const ids = new Set(this.draftNodes);
-    this.state.perform('Cancel drawing', (graph) => {
-      for (const id of ids) {
-        if (graph.node(id) && Object.keys(graph.node(id)!.tags).length === 0) graph.delete('node', id);
-      }
-    });
+    // Draft vertices were never inserted into the graph, so cancel is a pure UI action.
     this.draftNodes = [];
-    this.draftLine?.remove();
-    this.draftLine = undefined;
+    this.draftCursor = undefined;
+    this.render();
   }
 
   splitSelected(): boolean {
@@ -429,17 +430,23 @@ export class EditorMap {
     if (this.featureLabels) this.renderLabels(rect);
 
     if (this.draftNodes.length > 0) {
-      const points = this.draftNodes.flatMap((id) => {
-        const node = this.state.graph.node(id);
-        return node ? [[node.lat, node.lon] as [number, number]] : [];
-      });
+      const points = [...this.draftNodes];
+      if (this.draftCursor) points.push(this.draftCursor);
       const containerPoints = points.map((point) => this.map.latLngToContainerPoint(point));
-      const line = svgElement('polyline', {
-        points: containerPoints.map((point) => `${point.x},${point.y}`).join(' '),
-        class: 'qe-draft-line',
+      const pointsText = containerPoints.map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(' ');
+      const isArea = this.state.tool === 'area';
+      const shape = svgElement(isArea ? 'polygon' : 'polyline', {
+        points: pointsText,
+        class: isArea ? 'qe-draft-line qe-draft-area' : 'qe-draft-line',
       });
-      this.overlay.append(line);
-      this.draftLine = line;
+      this.overlay.append(shape);
+      for (const point of containerPoints.slice(0, this.draftNodes.length)) {
+        this.overlay.append(svgElement('circle', { cx: point.x, cy: point.y, r: 4, class: 'qe-draft-vertex' }));
+      }
+      if (this.draftCursor) {
+        const cursor = this.map.latLngToContainerPoint(this.draftCursor);
+        this.overlay.append(svgElement('circle', { cx: cursor.x, cy: cursor.y, r: 4, class: 'qe-draft-cursor' }));
+      }
     }
 
     for (const issue of this.state.issues.filter((issue) => issue.severity === 'error')) {
