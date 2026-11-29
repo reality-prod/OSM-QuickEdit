@@ -34,8 +34,9 @@ where
 {
     attr(event, name)
         .map(|raw| {
-            raw.parse::<T>()
-                .map_err(|error| format!("Invalid OSM XML: attribute {name} has an invalid value ({error})."))
+            raw.parse::<T>().map_err(|error| {
+                format!("Invalid OSM XML: attribute {name} has an invalid value ({error}).")
+            })
         })
         .transpose()
 }
@@ -78,12 +79,30 @@ fn start_element(event: &quick_xml::events::BytesStart<'_>) -> Result<Element, S
                 .parse()
                 .map_err(|_| format!("Invalid OSM XML: node {id} has an invalid lon."))?;
             if !lat.is_finite() || !lon.is_finite() || lat.abs() > 90.0 || lon.abs() > 180.0 {
-                return Err(format!("Invalid OSM XML: node {id} has coordinates outside WGS84 bounds."));
+                return Err(format!(
+                    "Invalid OSM XML: node {id} has coordinates outside WGS84 bounds."
+                ));
             }
-            Ok(Element::Node { id, lat, lon, tags: Tags::new(), meta })
+            Ok(Element::Node {
+                id,
+                lat,
+                lon,
+                tags: Tags::new(),
+                meta,
+            })
         }
-        b"way" => Ok(Element::Way { id, nodes: Vec::new(), tags: Tags::new(), meta }),
-        b"relation" => Ok(Element::Relation { id, members: Vec::new(), tags: Tags::new(), meta }),
+        b"way" => Ok(Element::Way {
+            id,
+            nodes: Vec::new(),
+            tags: Tags::new(),
+            meta,
+        }),
+        b"relation" => Ok(Element::Relation {
+            id,
+            members: Vec::new(),
+            tags: Tags::new(),
+            meta,
+        }),
         _ => Err(format!("Invalid OSM XML: unsupported primitive <{name}>.")),
     }
 }
@@ -94,9 +113,13 @@ fn handle_child(
 ) -> Result<(), String> {
     match event.name().as_ref() {
         b"tag" => {
-            let element = current.as_mut().ok_or_else(|| "Invalid OSM XML: tag outside an element.".to_string())?;
-            let key = attr(event, "k").ok_or_else(|| "Invalid OSM XML: tag is missing k.".to_string())?;
-            let value = attr(event, "v").ok_or_else(|| "Invalid OSM XML: tag is missing v.".to_string())?;
+            let element = current
+                .as_mut()
+                .ok_or_else(|| "Invalid OSM XML: tag outside an element.".to_string())?;
+            let key =
+                attr(event, "k").ok_or_else(|| "Invalid OSM XML: tag is missing k.".to_string())?;
+            let value =
+                attr(event, "v").ok_or_else(|| "Invalid OSM XML: tag is missing v.".to_string())?;
             element.tags_mut().insert(key, value);
         }
         b"nd" => {
@@ -113,19 +136,28 @@ fn handle_child(
             let Some(Element::Relation { members, .. }) = current.as_mut() else {
                 return Err("Invalid OSM XML: member outside a relation.".into());
             };
-            let kind = attr(event, "type").ok_or_else(|| "Invalid OSM XML: member is missing type.".to_string())?;
+            let kind = attr(event, "type")
+                .ok_or_else(|| "Invalid OSM XML: member is missing type.".to_string())?;
             if !matches!(kind.as_str(), "node" | "way" | "relation") {
-                return Err(format!("Invalid OSM XML: invalid relation member type {kind}."));
+                return Err(format!(
+                    "Invalid OSM XML: invalid relation member type {kind}."
+                ));
             }
             let ref_id = attr(event, "ref")
                 .ok_or_else(|| "Invalid OSM XML: member is missing ref.".to_string())?
                 .parse()
                 .map_err(|_| "Invalid OSM XML: member has an invalid ref.".to_string())?;
-            members.push(Member { kind, ref_id, role: attr(event, "role").unwrap_or_default() });
+            members.push(Member {
+                kind,
+                ref_id,
+                role: attr(event, "role").unwrap_or_default(),
+            });
         }
         other => {
             let name = String::from_utf8_lossy(other).into_owned();
-            return Err(format!("Invalid OSM XML: unexpected <{name}> inside an OSM primitive."));
+            return Err(format!(
+                "Invalid OSM XML: unexpected <{name}> inside an OSM primitive."
+            ));
         }
     }
     Ok(())
@@ -155,7 +187,9 @@ pub fn parse_osm_xml(xml: &str) -> Result<Graph, String> {
                     depth += 1;
                     if depth == 2 && is_primitive(event.name().as_ref()) {
                         if current.is_some() {
-                            return Err("Invalid OSM XML: nested OSM primitives are not allowed.".into());
+                            return Err(
+                                "Invalid OSM XML: nested OSM primitives are not allowed.".into()
+                            );
                         }
                         current = Some(start_element(&event)?);
                     } else if depth == 3 {
@@ -173,7 +207,11 @@ pub fn parse_osm_xml(xml: &str) -> Result<Graph, String> {
                 } else if depth == 1 && is_primitive(event.name().as_ref()) {
                     let element = start_element(&event)?;
                     if graph.get(element.kind(), element.id()).is_some() {
-                        return Err(format!("Invalid OSM XML: duplicate {} ID {}.", element.kind(), element.id()));
+                        return Err(format!(
+                            "Invalid OSM XML: duplicate {} ID {}.",
+                            element.kind(),
+                            element.id()
+                        ));
                     }
                     graph.insert(element);
                 } else if depth == 2 {
@@ -185,8 +223,9 @@ pub fn parse_osm_xml(xml: &str) -> Result<Graph, String> {
                     return Err("Invalid OSM XML: unexpected closing element.".into());
                 }
                 if depth == 2 && is_primitive(event.name().as_ref()) {
-                    let element = current.take()
-                        .ok_or_else(|| "Invalid OSM XML: primitive ended without a start element.".to_string())?;
+                    let element = current.take().ok_or_else(|| {
+                        "Invalid OSM XML: primitive ended without a start element.".to_string()
+                    })?;
                     if graph.get(element.kind(), element.id()).is_some() {
                         return Err(format!("Invalid OSM XML: duplicate {} ID {}.", element.kind(), element.id()));
                     }
@@ -309,7 +348,11 @@ pub fn osm_change_xml(changes: &[Change], changeset_id: Id, generator: &str) -> 
                 "way" => 1,
                 _ => 2,
             };
-            if action == "delete" { 2 - rank } else { rank }
+            if action == "delete" {
+                2 - rank
+            } else {
+                rank
+            }
         });
         if selected.is_empty() {
             continue;
@@ -424,21 +467,43 @@ mod tests {
         };
         let relation = Element::Relation {
             id: -3,
-            members: vec![Member { kind: "way".into(), ref_id: -2, role: String::new() }],
+            members: vec![Member {
+                kind: "way".into(),
+                ref_id: -2,
+                role: String::new(),
+            }],
             tags: Tags::new(),
             meta: Meta::default(),
         };
         let changes = vec![
-            Change::Create { element: relation.clone() },
-            Change::Create { element: way.clone() },
-            Change::Create { element: node.clone() },
+            Change::Create {
+                element: relation.clone(),
+            },
+            Change::Create {
+                element: way.clone(),
+            },
+            Change::Create {
+                element: node.clone(),
+            },
             Change::Delete { element: node },
             Change::Delete { element: way },
             Change::Delete { element: relation },
         ];
         let xml = osm_change_xml(&changes, 42, "QuickEdit");
-        let create = xml.split("<create>").nth(1).unwrap().split("</create>").next().unwrap();
-        let delete = xml.split("<delete if-unused=\"true\">").nth(1).unwrap().split("</delete>").next().unwrap();
+        let create = xml
+            .split("<create>")
+            .nth(1)
+            .unwrap()
+            .split("</create>")
+            .next()
+            .unwrap();
+        let delete = xml
+            .split("<delete if-unused=\"true\">")
+            .nth(1)
+            .unwrap()
+            .split("</delete>")
+            .next()
+            .unwrap();
         let node_at = create.find("<node ").unwrap();
         let way_at = create.find("<way ").unwrap();
         let relation_at = create.find("<relation ").unwrap();
