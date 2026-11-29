@@ -136,6 +136,11 @@ export function serializeOsmChange(changes: Change[], changesetId: number): stri
   return tsSerializeOsmChange(changes, changesetId);
 }
 
+/** Backwards-compatible name for the original osmChange serializer bridge. */
+export function changesetXml(changes: Change[], changesetId: number): string {
+  return serializeOsmChange(changes, changesetId);
+}
+
 /** Serialize changeset metadata using Rust when available, with a TS fallback. */
 export function serializeChangesetTags(tags: Tags): string {
   if (wasm) {
