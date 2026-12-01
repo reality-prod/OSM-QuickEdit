@@ -387,7 +387,10 @@ mod tests {
     #[test]
     fn flags_edge_nodes_and_invalid_coordinates() {
         let mut graph = Graph::new();
-        graph.insert(new_node(1, 0.0, 0.0));
+        // Place node 1 within the validator's 0.00005-degree edge margin.
+        graph.insert(new_node(1, -0.99999, 0.0));
+        // A node in the center of the same bounds must not be flagged.
+        graph.insert(new_node(3, 0.0, 0.0));
         let bounds = Bounds {
             min_lat: -1.0,
             min_lon: -1.0,
@@ -396,6 +399,7 @@ mod tests {
         };
         let issues = validate(&graph, Some(&bounds));
         assert!(issues.iter().any(|issue| issue.id == "edge-node-1"));
+        assert!(!issues.iter().any(|issue| issue.id == "edge-node-3"));
         graph.insert(new_node(2, 91.0, 0.0));
         assert!(validate(&graph, None)
             .iter()
