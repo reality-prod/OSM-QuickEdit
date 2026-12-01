@@ -35,7 +35,7 @@ export interface OAuthUser {
   changesets?: number;
 }
 
-type OSMAuthClient = InstanceType<typeof osmAuth>;
+type OSMAuthClient = InstanceType<typeof osmAuth> & { getAccessToken(): string };
 
 export class OAuth2 {
   private readonly auth: OSMAuthClient;
@@ -62,7 +62,7 @@ export class OAuth2 {
   }
 
   get accessToken(): string | undefined {
-    return this.auth.options().access_token || undefined;
+    return this.auth.getAccessToken() || undefined;
   }
 
   static builtInClientId(endpoint: EndpointName): string {
