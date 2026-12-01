@@ -92,14 +92,10 @@ export class OAuth2 {
 
   private authenticate(): Promise<void> {
     return new Promise((resolve, reject) => {
-      this.auth.authenticate((error: Error | null) => {
-        if (error) {
-          reject(error);
-          return;
-        }
+      this.auth.authenticateAsync().then(() => {
         this.emit();
         resolve();
-      });
+      }).catch(reject);
     });
   }
 
