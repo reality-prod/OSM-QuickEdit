@@ -62,7 +62,7 @@ export class OAuth2 {
   }
 
   get accessToken(): string | undefined {
-    return this.auth.getAccessToken() || undefined;
+    return this.auth.options().access_token || undefined;
   }
 
   static builtInClientId(endpoint: EndpointName): string {
@@ -92,10 +92,14 @@ export class OAuth2 {
 
   private authenticate(): Promise<void> {
     return new Promise((resolve, reject) => {
-      this.auth.authenticateAsync().then(() => {
+      this.auth.authenticate((error: Error | null) => {
+        if (error) {
+          reject(error);
+          return;
+        }
         this.emit();
         resolve();
-      }).catch(reject);
+      });
     });
   }
 
