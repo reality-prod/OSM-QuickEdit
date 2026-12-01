@@ -114,11 +114,22 @@ export class OAuth2 {
   /** Complete a single-page callback. The library validates and exchanges the code. */
   async handleCallback(): Promise<boolean> {
     const url = new URL(window.location.href);
-    if (!url.searchParams.has('code') && !url.searchParams.has('error')) return false;
+    const code = url.searchParams.get('code');
+    const error = url.searchParams.get('error');
+    if (!code && !error) return false;
+
+    if (error) {
+      const description = url.searchParams.get('error_description') || error;
+      url.searchParams.delete('error');
+      url.searchParams.delete('error_description');
+      url.searchParams.delete('state');
+      window.history.replaceState({}, '', url.toString());
+      throw new Error(`OpenStreetMap authorization was denied: ${description}`);
+    }
+
     await this.authenticate();
     url.searchParams.delete('code');
     url.searchParams.delete('state');
-    url.searchParams.delete('error');
     window.history.replaceState({}, '', url.toString());
     return true;
   }
