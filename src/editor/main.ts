@@ -87,7 +87,7 @@ state.validate();
 
 const redirectUri = resolveRedirectUri(window.location.href);
 const initialEndpoint = OAuth2.savedEndpoint();
-const oauth = new OAuth2(OAuth2.clientIdFor(initialEndpoint), redirectUri, initialEndpoint);
+const oauth = new OAuth2(OAuth2.builtInClientId(initialEndpoint), redirectUri, initialEndpoint);
 let api = new OsmApiClient(oauth.config, () => oauth.accessToken);
 const imageryUsed = new Set<string>();
 let imageryBlacklist: RegExp[] = [];
@@ -734,8 +734,8 @@ void (async () => {
   state.validate();
   state.notify();
   try {
-    const tokens = await oauth.handleCallback();
-    if (tokens) message('Signed in with OpenStreetMap. Ready to map!');
+    const completed = await oauth.handleCallback();
+    if (completed) message('Signed in with OpenStreetMap. Ready to map!');
   } catch (reason) {
     showError('Sign-in failed', (reason as Error).message || String(reason));
   }

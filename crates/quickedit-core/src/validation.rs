@@ -68,6 +68,43 @@ fn is_used_by_relation(graph: &Graph, kind: &str, id: i64) -> bool {
     })
 }
 
+/// OSM node coordinates must be finite WGS84 latitude/longitude values.
+fn valid_coordinates(lat: f64, lon: f64) -> bool {
+    lat.is_finite()
+        && lon.is_finite()
+        && (-90.0..=90.0).contains(&lat)
+        && (-180.0..=180.0).contains(&lon)
+}
+
+/// Ignore malformed download bounds rather than emitting misleading edge warnings.
+fn valid_bounds(bounds: &Bounds) -> bool {
+    bounds.min_lat.is_finite()
+        && bounds.min_lon.is_finite()
+        && bounds.max_lat.is_finite()
+        && bounds.max_lon.is_finite()
+        && (-90.0..=90.0).contains(&bounds.min_lat)
+        && (-90.0..=90.0).contains(&bounds.max_lat)
+        && (-180.0..=180.0).contains(&bounds.min_lon)
+        && (-180.0..=180.0).contains(&bounds.max_lon)
+        && bounds.min_lat < bounds.max_lat
+        && bounds.min_lon < bounds.max_lon
+}
+
+/// Keep the same angular edge tolerance as the TypeScript fallback so both
+/// validators report identical issues for the same graph and bounds.
+fn is_near_bounds_edge(lat: f64, lon: f64, bounds: &Bounds) -> bool {
+    const EDGE_MARGIN_DEGREES: f64 = 0.00005;
+
+    if !valid_coordinates(lat, lon) || !valid_bounds(bounds) {
+        return false;
+    }
+
+    lat <= bounds.min_lat + EDGE_MARGIN_DEGREES
+        || lat >= bounds.max_lat - EDGE_MARGIN_DEGREES
+        || lon <= bounds.min_lon + EDGE_MARGIN_DEGREES
+        || lon >= bounds.max_lon - EDGE_MARGIN_DEGREES
+}
+
 /// Validate the graph. Rule IDs, severities, messages and ordering intentionally
 /// mirror src/core/validation.ts so WASM and the TS fallback are interchangeable.
 pub fn validate(graph: &Graph, bounds: Option<&Bounds>) -> Vec<Issue> {
@@ -111,7 +148,7 @@ pub fn validate(graph: &Graph, bounds: Option<&Bounds>) -> Vec<Issue> {
                         vec![element_ref("node", *id)],
                     ));
                 }
-                if !lat.is_finite() || !lon.is_finite() || lat.abs() > 90.0 || lon.abs() > 180.0 {
+                if !valid_coordinates(*lat, *lon) {
                     issues.push(Issue::new(
                         format!("invalid-coordinates-{id}"),
                         Severity::Error,
@@ -119,14 +156,8 @@ pub fn validate(graph: &Graph, bounds: Option<&Bounds>) -> Vec<Issue> {
                         None,
                         vec![element_ref("node", *id)],
                     ));
-                }
-                if let Some(bounds) = bounds {
-                    let margin = 0.00005;
-                    if *lat <= bounds.min_lat + margin
-                        || *lat >= bounds.max_lat - margin
-                        || *lon <= bounds.min_lon + margin
-                        || *lon >= bounds.max_lon - margin
-                    {
+                } else if let Some(bounds) = bounds {
+                    if is_near_bounds_edge(*lat, *lon, bounds) {
                         issues.push(Issue::new(
                             format!("edge-node-{id}"),
                             Severity::Info,
@@ -356,7 +387,10 @@ mod tests {
     #[test]
     fn flags_edge_nodes_and_invalid_coordinates() {
         let mut graph = Graph::new();
-        graph.insert(new_node(1, 0.0, 0.0));
+        // Place node 1 within the validator's 0.00005-degree edge margin.
+        graph.insert(new_node(1, -0.99999, 0.0));
+        // A node in the center of the same bounds must not be flagged.
+        graph.insert(new_node(3, 0.0, 0.0));
         let bounds = Bounds {
             min_lat: -1.0,
             min_lon: -1.0,
@@ -365,6 +399,7 @@ mod tests {
         };
         let issues = validate(&graph, Some(&bounds));
         assert!(issues.iter().any(|issue| issue.id == "edge-node-1"));
+        assert!(!issues.iter().any(|issue| issue.id == "edge-node-3"));
         graph.insert(new_node(2, 91.0, 0.0));
         assert!(validate(&graph, None)
             .iter()
