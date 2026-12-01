@@ -88,25 +88,19 @@ fn valid_bounds(bounds: &Bounds) -> bool {
         && bounds.min_lon < bounds.max_lon
 }
 
-/// Return true when a valid node is within five metres of any download edge.
-/// Latitude and longitude use different ground distances; longitude distance
-/// also shrinks with latitude.
+/// Keep the same angular edge tolerance as the TypeScript fallback so both
+/// validators report identical issues for the same graph and bounds.
 fn is_near_bounds_edge(lat: f64, lon: f64, bounds: &Bounds) -> bool {
-    const EDGE_MARGIN_METRES: f64 = 5.0;
-    const METRES_PER_DEGREE_LAT: f64 = 111_320.0;
+    const EDGE_MARGIN_DEGREES: f64 = 0.00005;
 
     if !valid_coordinates(lat, lon) || !valid_bounds(bounds) {
         return false;
     }
 
-    let lat_margin = EDGE_MARGIN_METRES / METRES_PER_DEGREE_LAT;
-    let cos_lat = lat.to_radians().cos().abs().max(1.0e-6);
-    let lon_margin = (EDGE_MARGIN_METRES / (METRES_PER_DEGREE_LAT * cos_lat)).min(180.0);
-
-    lat - bounds.min_lat <= lat_margin
-        || bounds.max_lat - lat <= lat_margin
-        || lon - bounds.min_lon <= lon_margin
-        || bounds.max_lon - lon <= lon_margin
+    lat <= bounds.min_lat + EDGE_MARGIN_DEGREES
+        || lat >= bounds.max_lat - EDGE_MARGIN_DEGREES
+        || lon <= bounds.min_lon + EDGE_MARGIN_DEGREES
+        || lon >= bounds.max_lon - EDGE_MARGIN_DEGREES
 }
 
 /// Validate the graph. Rule IDs, severities, messages and ordering intentionally
