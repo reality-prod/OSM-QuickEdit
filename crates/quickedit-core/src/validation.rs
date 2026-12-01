@@ -68,6 +68,47 @@ fn is_used_by_relation(graph: &Graph, kind: &str, id: i64) -> bool {
     })
 }
 
+/// OSM node coordinates must be finite WGS84 latitude/longitude values.
+fn valid_coordinates(lat: f64, lon: f64) -> bool {
+    lat.is_finite() && lon.is_finite() && (-90.0..=90.0).contains(&lat)
+        && (-180.0..=180.0).contains(&lon)
+}
+
+/// Ignore malformed download bounds rather than emitting misleading edge warnings.
+fn valid_bounds(bounds: &Bounds) -> bool {
+    bounds.min_lat.is_finite()
+        && bounds.min_lon.is_finite()
+        && bounds.max_lat.is_finite()
+        && bounds.max_lon.is_finite()
+        && (-90.0..=90.0).contains(&bounds.min_lat)
+        && (-90.0..=90.0).contains(&bounds.max_lat)
+        && (-180.0..=180.0).contains(&bounds.min_lon)
+        && (-180.0..=180.0).contains(&bounds.max_lon)
+        && bounds.min_lat < bounds.max_lat
+        && bounds.min_lon < bounds.max_lon
+}
+
+/// Return true when a valid node is within five metres of any download edge.
+/// Latitude and longitude use different ground distances; longitude distance
+/// also shrinks with latitude.
+fn is_near_bounds_edge(lat: f64, lon: f64, bounds: &Bounds) -> bool {
+    const EDGE_MARGIN_METRES: f64 = 5.0;
+    const METRES_PER_DEGREE_LAT: f64 = 111_320.0;
+
+    if !valid_coordinates(lat, lon) || !valid_bounds(bounds) {
+        return false;
+    }
+
+    let lat_margin = EDGE_MARGIN_METRES / METRES_PER_DEGREE_LAT;
+    let cos_lat = lat.to_radians().cos().abs().max(1.0e-6);
+    let lon_margin = (EDGE_MARGIN_METRES / (METRES_PER_DEGREE_LAT * cos_lat)).min(180.0);
+
+    lat - bounds.min_lat <= lat_margin
+        || bounds.max_lat - lat <= lat_margin
+        || lon - bounds.min_lon <= lon_margin
+        || bounds.max_lon - lon <= lon_margin
+}
+
 /// Validate the graph. Rule IDs, severities, messages and ordering intentionally
 /// mirror src/core/validation.ts so WASM and the TS fallback are interchangeable.
 pub fn validate(graph: &Graph, bounds: Option<&Bounds>) -> Vec<Issue> {
@@ -111,7 +152,7 @@ pub fn validate(graph: &Graph, bounds: Option<&Bounds>) -> Vec<Issue> {
                         vec![element_ref("node", *id)],
                     ));
                 }
-                if !lat.is_finite() || !lon.is_finite() || lat.abs() > 90.0 || lon.abs() > 180.0 {
+                if !valid_coordinates(*lat, *lon) {
                     issues.push(Issue::new(
                         format!("invalid-coordinates-{id}"),
                         Severity::Error,
@@ -119,14 +160,8 @@ pub fn validate(graph: &Graph, bounds: Option<&Bounds>) -> Vec<Issue> {
                         None,
                         vec![element_ref("node", *id)],
                     ));
-                }
-                if let Some(bounds) = bounds {
-                    let margin = 0.00005;
-                    if *lat <= bounds.min_lat + margin
-                        || *lat >= bounds.max_lat - margin
-                        || *lon <= bounds.min_lon + margin
-                        || *lon >= bounds.max_lon - margin
-                    {
+                } else if let Some(bounds) = bounds {
+                    if is_near_bounds_edge(*lat, *lon, bounds) {
                         issues.push(Issue::new(
                             format!("edge-node-{id}"),
                             Severity::Info,
