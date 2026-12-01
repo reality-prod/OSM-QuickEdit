@@ -47,7 +47,7 @@ git clone https://github.com/reality-prod/OSM-QuickEdit.git
 cd OSM-QuickEdit
 npm install
 npm run dev             # http://localhost:5173  (landing page)
-# http://localhost:5173/editor.html  (editor)
+# http://127.0.0.1:5173/editor.html  (editor)
 ```
 
 Rust / WebAssembly (optional for development, required for the wasm-accelerated build):
@@ -76,14 +76,14 @@ Users never enter a client ID. QuickEdit delegates OAuth 2.0 / PKCE, callback va
 1. On openstreetmap.org → *My settings* → *OAuth 2 applications* → *Register new application*.
    Leave *Confidential application* **unchecked**, tick `read_prefs` and `write_api`, and list every
    redirect URI you serve the editor from, one per line, for example:
-   `https://reality-prod.github.io/OSM-QuickEdit/editor.html` and `http://localhost:5173/editor.html`.
+   `https://reality-prod.github.io/OSM-QuickEdit/editor.html` and `http://127.0.0.1:5173/editor.html`.
 2. In the GitHub repository: *Settings → Secrets and variables → Actions* → add the secret `OSM_CLIENT_ID`.
    Optionally add `OSM_DEV_CLIENT_ID` (an app registered on `master.apis.dev.openstreetmap.org`) and the
    variable `OAUTH_REDIRECT_URI` if the deployed URL is not simply where the page is served.
 3. *Settings → Pages → Source: GitHub Actions*. Every push to `main` builds and deploys the site.
 
 **Local development:** copy `.env.example` to `.env.local` and fill in a client ID registered with
-`http://localhost:5173/editor.html`. Without one, the sign-in dialog explains that the deployment maintainer must configure the application client ID.
+`http://127.0.0.1:5173/editor.html`. Without one, the sign-in dialog explains that the deployment maintainer must configure the application client ID.
 
 ## Project layout
 
