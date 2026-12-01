@@ -70,7 +70,9 @@ fn is_used_by_relation(graph: &Graph, kind: &str, id: i64) -> bool {
 
 /// OSM node coordinates must be finite WGS84 latitude/longitude values.
 fn valid_coordinates(lat: f64, lon: f64) -> bool {
-    lat.is_finite() && lon.is_finite() && (-90.0..=90.0).contains(&lat)
+    lat.is_finite()
+        && lon.is_finite()
+        && (-90.0..=90.0).contains(&lat)
         && (-180.0..=180.0).contains(&lon)
 }
 
