@@ -1,4 +1,5 @@
 import '../styles/editor.css';
+import L from 'leaflet';
 import type { LeafletMouseEvent } from 'leaflet';
 import { OsmApiClient, OsmConflictError, type OsmUser } from '../api/client';
 import { OAuth2 } from '../api/oauth';
@@ -6,7 +7,7 @@ import { resolveRedirectUri } from '../config';
 import { LiveData, MIN_LOAD_ZOOM, type LiveStatus } from './liveData';
 import { Graph } from '../core/graph';
 import { type EditorSnapshot, EditorState, type Tool } from '../core/state';
-import { addRelationMember, deleteElement, setTag, setTags } from '../core/operations';
+import { addRelationMember, setTag, setTags } from '../core/operations';
 import { type Preset, applyPreset } from '../core/presets';
 import { searchGraph } from '../core/search';
 import { countBySeverity } from '../core/validation';
@@ -16,7 +17,9 @@ import { findImagery } from '../imagery/sources';
 import { initCore } from '../wasm/bridge';
 import { computeChanges } from '../wasm/bridge';
 import { parseOsmXml } from '../wasm/bridge';
-import { EditorMap } from '../ui/map';
+import { EditorMap, type DrawInfo } from '../ui/map';
+import { icons } from '../ui/icons';
+import { toast } from '../ui/toast';
 import { Sidebar } from '../ui/panels';
 import {
   showAccount,
@@ -39,8 +42,6 @@ const byId = <T extends HTMLElement = HTMLElement>(id: string): T => {
 };
 
 const statusMessage = byId('statusMessage');
-const mapHint = byId('mapHint');
-const drawHint = byId('drawHint');
 const searchInput = byId<HTMLInputElement>('searchInput');
 const searchCount = byId('searchCount');
 const undoBtn = byId<HTMLButtonElement>('undoBtn');
@@ -54,14 +55,15 @@ const statusObjects = byId('statusObjects');
 const statusIssueCount = byId('statusIssueCount');
 const statusAuth = byId('statusAuth');
 
+const DEFAULT_STATUS = 'Ready';
 let messageTimer = 0;
+/** Status-bar feedback that fades back to the default after a few seconds. */
 function message(text: string): void {
   statusMessage.textContent = text;
-  mapHint.textContent = text;
   window.clearTimeout(messageTimer);
   messageTimer = window.setTimeout(() => {
-    mapHint.textContent = 'Click a feature to select it. Use N to add a node, L to draw a line.';
-  }, 6000);
+    statusMessage.textContent = DEFAULT_STATUS;
+  }, 7000);
 }
 
 function loadState(): { state: EditorState; view?: EditorSnapshot['view'] } {
@@ -115,6 +117,7 @@ const map = new EditorMap(
   {
     onMessage: message,
     onImageryUsed: (source) => imageryUsed.add(source.name),
+    onDraw: (info) => updateDrawBar(info),
     onElementCreated: (ref) => {
       if (!pendingPreset) return;
       if (pendingPreset.geometry.includes(geometryOf(ref))) applyPresetTo(ref, pendingPreset);
@@ -300,6 +303,8 @@ const sidebar = new Sidebar(state, {
     if (refs.length) sidebar.setPanel('tags');
   },
   onZoomTo: zoomTo,
+  getActions: () => map.availableActions(),
+  onAction: (id) => map.availableActions().find((action) => action.id === id)?.run(),
   onImagery: (id) => {
     map.setImagery(id);
     sidebar.render();
@@ -425,11 +430,6 @@ function updateStatus(): void {
     button.classList.toggle('active', active);
     button.setAttribute('aria-pressed', String(active));
   }
-  const drawing = state.tool === 'line' || state.tool === 'area';
-  drawHint.hidden = !drawing;
-  if (drawing) {
-    drawHint.textContent = `Click to add ${state.tool === 'area' ? 'area' : 'line'} nodes — Enter or double-click to finish, Esc to cancel.`;
-  }
 }
 
 state.subscribe(updateStatus);
@@ -460,12 +460,11 @@ state.subscribe(() => {
 
 for (const button of document.querySelectorAll<HTMLButtonElement>('.tool-btn[data-tool]')) {
   button.addEventListener('click', () => {
+    pendingPreset = undefined;
     state.setTool(button.dataset.tool as Tool);
-    message(`${button.querySelector('small')?.textContent ?? 'Tool'} tool selected.`);
   });
 }
 
-byId('splitBtn').addEventListener('click', () => map.splitSelected());
 byId('searchPanelBtn').addEventListener('click', () => searchInput.focus());
 undoBtn.addEventListener('click', () => state.undo());
 redoBtn.addEventListener('click', () => state.redo());
@@ -479,18 +478,123 @@ function toggleTheme(): void {
 }
 byId('themeBtn').addEventListener('click', toggleTheme);
 
-// Collapse / expand the inspector (the toggle is also handy on small screens).
+// Collapse / expand and resize the sidebar. The map re-measures itself afterwards.
+const app = byId('app');
 const inspector = byId('inspector');
 const panelToggle = byId('panelToggle');
-panelToggle.addEventListener('click', () => {
-  const collapsed = inspector.classList.toggle('collapsed');
+function setSidebarCollapsed(collapsed: boolean): void {
+  app.classList.toggle('sidebar-collapsed', collapsed);
   panelToggle.setAttribute('aria-expanded', String(!collapsed));
-});
+  window.setTimeout(() => map.map.invalidateSize(), 0);
+}
+panelToggle.addEventListener('click', () => setSidebarCollapsed(!app.classList.contains('sidebar-collapsed')));
+if (window.matchMedia('(max-width: 760px)').matches) setSidebarCollapsed(true);
 for (const tab of document.querySelectorAll<HTMLElement>('.qe-sidebar-tabs [data-panel]')) {
   tab.addEventListener('click', () => {
-    if (inspector.classList.contains('collapsed')) panelToggle.click();
+    if (app.classList.contains('sidebar-collapsed')) setSidebarCollapsed(false);
   });
 }
+const resizer = byId('sidebarResizer');
+resizer.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  resizer.setPointerCapture(event.pointerId);
+  resizer.classList.add('dragging');
+  document.body.classList.add('resizing');
+  const onMove = (move: PointerEvent): void => {
+    const width = Math.max(280, Math.min(560, move.clientX));
+    document.documentElement.style.setProperty('--sidebar-w', `${width}px`);
+    map.map.invalidateSize();
+  };
+  const onUp = (): void => {
+    resizer.removeEventListener('pointermove', onMove);
+    resizer.removeEventListener('pointerup', onUp);
+    resizer.classList.remove('dragging');
+    document.body.classList.remove('resizing');
+    const width = parseInt(getComputedStyle(inspector).width, 10);
+    try { localStorage.setItem('quickedit.sidebarWidth', String(width)); } catch { /* ignore */ }
+    map.map.invalidateSize();
+  };
+  resizer.addEventListener('pointermove', onMove);
+  resizer.addEventListener('pointerup', onUp);
+});
+new ResizeObserver(() => map.map.invalidateSize()).observe(byId('map'));
+
+// Right-edge map controls and the scale bar in the footer.
+byId('zoomInBtn').addEventListener('click', () => map.map.zoomIn());
+byId('zoomOutBtn').addEventListener('click', () => map.map.zoomOut());
+byId('fitBtn').addEventListener('click', () => {
+  if (state.graph.size === 0) message('Nothing to zoom to yet. Zoom in and data will load.');
+  else map.fitToData();
+});
+byId('layersBtn').addEventListener('click', () => {
+  if (app.classList.contains('sidebar-collapsed')) setSidebarCollapsed(false);
+  sidebar.setPanel('layers');
+});
+const locateBtn = byId<HTMLButtonElement>('locateBtn');
+locateBtn.addEventListener('click', () => {
+  if (!navigator.geolocation) {
+    toast('Your browser does not support location.', { kind: 'error' });
+    return;
+  }
+  locateBtn.classList.add('busy');
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      locateBtn.classList.remove('busy');
+      map.map.setView([position.coords.latitude, position.coords.longitude], Math.max(map.map.getZoom(), 18));
+    },
+    () => {
+      locateBtn.classList.remove('busy');
+      toast('Could not get your location. Check that location access is allowed for this site.', { kind: 'error' });
+    },
+    { enableHighAccuracy: true, timeout: 10000 },
+  );
+});
+byId('footerScale').append(L.control.scale({ imperial: false, maxWidth: 110 }).addTo(map.map).getContainer()!);
+
+// Drawing mode bar: live guidance, measurements and touch-friendly buttons.
+const drawBar = byId('drawHint');
+function updateDrawBar(info: DrawInfo | undefined): void {
+  drawBar.hidden = !info;
+  if (!info) return;
+  const area = info.tool === 'area';
+  byId('drawIcon').innerHTML = area ? icons.area : icons.line;
+  byId('drawTitle').textContent = info.continuing ? 'Extending line' : area ? 'Drawing an area' : 'Drawing a line';
+  const hints: Record<DrawInfo['next'], string> = {
+    add: info.count === 0 ? 'Click the map to place the first point. Snaps to roads and nodes; hold Alt to place freely.' : info.canFinish ? 'Keep clicking to add points, or double-click, press Enter or choose Finish.' : area ? 'Click to add at least three points.' : 'Click to add another point.',
+    close: 'Click to close the area here and finish.',
+    finish: 'Click to finish here.',
+    connect: 'Click to connect to this node.',
+    join: 'Click to join this line.',
+  };
+  byId('drawHintText').textContent = hints[info.next];
+  const measure = area && info.areaM2 > 0 ? `${Math.round(info.areaM2).toLocaleString()} m²` : info.lengthM > 0 ? (info.lengthM >= 1000 ? `${(info.lengthM / 1000).toFixed(2)} km` : `${Math.round(info.lengthM)} m`) : '';
+  byId('drawMeasure').textContent = measure;
+  byId<HTMLButtonElement>('drawFinishBtn').disabled = !info.canFinish;
+  byId<HTMLButtonElement>('drawUndoBtn').disabled = info.count === 0;
+}
+byId('drawFinishBtn').addEventListener('click', () => map.finishDrawing());
+byId('drawUndoBtn').addEventListener('click', () => map.undoVertex());
+byId('drawCancelBtn').addEventListener('click', () => {
+  if (map.hasDraft) map.cancelDrawing();
+  else state.setTool('select');
+});
+state.subscribe(() => updateDrawBar(state.tool === 'line' || state.tool === 'area' ? { tool: state.tool, count: 0, lengthM: 0, areaM2: 0, canFinish: false, continuing: false, next: 'add' } : undefined));
+
+// Open the right panel automatically: "What is this?" for untagged things, Tags otherwise.
+let lastSelection = '';
+state.subscribe(() => {
+  const key = [...state.selection].sort().join(',');
+  if (key === lastSelection) return;
+  lastSelection = key;
+  if (state.selection.size === 0) {
+    if (sidebar.panel === 'tags') sidebar.setPanel('presets');
+    return;
+  }
+  if (sidebar.panel !== 'presets' && sidebar.panel !== 'tags') return;
+  const ref = state.firstSelection;
+  const element = ref && state.graph.get(ref.type, ref.id);
+  sidebar.setPanel(element && Object.keys(element.tags).length > 0 ? 'tags' : 'presets');
+});
 
 loginBtn.addEventListener('click', () => {
   if (oauth.accessToken) {
@@ -569,16 +673,7 @@ byId('batchDeleteBtn').addEventListener('click', () => {
 });
 
 function deleteSelection(): void {
-  const refs = state.selectedRefs;
-  if (refs.length === 0) {
-    message('Select something to delete first.');
-    return;
-  }
-  state.perform(`Delete ${refs.length} object${refs.length === 1 ? '' : 's'}`, (graph) => {
-    for (const ref of refs) deleteElement(graph, ref);
-  });
-  state.clearSelection();
-  message(`Deleted ${refs.length} object${refs.length === 1 ? '' : 's'} and their references.`);
+  map.deleteSelection();
 }
 
 document.addEventListener('keydown', (event) => {
@@ -588,16 +683,27 @@ document.addEventListener('keydown', (event) => {
 
   const key = event.key;
   const lower = key.toLowerCase();
+  const drawing = state.tool === 'line' || state.tool === 'area';
   let handled = true;
+  const setTool = (tool: Tool): void => {
+    pendingPreset = undefined;
+    state.setTool(tool);
+  };
   switch (lower) {
-    case 'v': state.setTool('select'); break;
-    case 'n': state.setTool('node'); break;
-    case 'l': state.setTool('line'); break;
-    case 'a': state.setTool('area'); break;
-    case 'z': event.shiftKey ? state.redo() : state.undo(); break;
+    case 'v': setTool('select'); break;
+    case 'n': case '1': setTool('node'); break;
+    case 'l': case '2': setTool('line'); break;
+    case 'a': case '3': setTool('area'); break;
+    case 'z':
+      if (drawing && map.undoVertex()) break;
+      event.shiftKey ? state.redo() : state.undo();
+      break;
+    case 'x': map.splitSelected(); break;
+    case 'r': map.reverseSelected(); break;
+    case 'm': map.mergeSelected(); break;
     case 's': void uploadChanges(); break;
-    case 'f': searchInput.focus(); searchInput.select(); break;
-    case 't': sidebar.setPanel('tags'); break;
+    case 'f': event.preventDefault(); searchInput.focus(); searchInput.select(); break;
+    case 't': sidebar.setPanel(state.selection.size ? 'tags' : 'presets'); break;
     case 'e': sidebar.setPanel('validation'); break;
     case 'c': sidebar.setPanel('changes'); break;
     case 'b': sidebar.setPanel('layers'); break;
@@ -608,9 +714,15 @@ document.addEventListener('keydown', (event) => {
     default:
       if (key === '?') showHelp();
       else if (key === 'Enter') map.finishDrawing();
-      else if (key === 'Escape') map.cancelDrawing();
-      else if (key === 'Backspace' || key === 'Delete') deleteSelection();
-      else handled = false;
+      else if (key === 'Escape') {
+        if (map.hasDraft) map.cancelDrawing();
+        else if (state.selection.size) state.clearSelection();
+        else if (state.tool !== 'select') setTool('select');
+      } else if (key === 'Backspace' || key === 'Delete') {
+        // While drawing, Backspace steps back one point instead of deleting the selection.
+        if (drawing) map.undoVertex();
+        else deleteSelection();
+      } else handled = false;
   }
   if (handled) event.preventDefault();
 });

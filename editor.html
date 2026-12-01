@@ -14,115 +14,104 @@
         var saved = localStorage.getItem('quickedit.theme');
         if (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches) saved = 'dark';
         if (saved) document.documentElement.dataset.theme = saved;
+        var width = parseInt(localStorage.getItem('quickedit.sidebarWidth') || '', 10);
+        if (width >= 280 && width <= 560) document.documentElement.style.setProperty('--sidebar-w', width + 'px');
       } catch (e) {}
     </script>
   </head>
   <body>
     <div id="app" class="qe-ui">
-      <main class="qe-stage qe-map-wrap">
-        <div id="map" role="application" aria-label="OpenStreetMap map"></div>
-        <div id="dataStatus" class="qe-data-status" role="status" aria-live="polite" hidden></div>
-        <div id="mapHint" class="map-hint" aria-live="polite">Click a feature to select it. Use N to add a node, L to draw a line.</div>
-        <div id="drawHint" class="draw-hint" hidden></div>
-        <div id="mapAttribution" class="map-attribution"></div>
-      </main>
-
-      <!-- Top left: brand + search -->
-      <header class="qe-float qe-brandbar">
+      <!-- Top bar: brand, tools, history, search, account -->
+      <header class="qe-topbar">
         <a class="qe-brand" href="./index.html" title="Back to QuickEdit home" aria-label="QuickEdit home">
-          <img src="./assets/logo-mark.svg" alt="" width="30" height="30" />
-          <span class="qe-brand-name">Quick<b>Edit</b></span>
+          <img src="./assets/logo-mark.svg" alt="" width="28" height="28" />
+          <span class="qe-brand-name">QuickEdit</span>
         </a>
+
+        <nav class="qe-group qe-tools" aria-label="Editing tools">
+          <button class="tool-btn active" data-tool="select" title="Browse and select (V or Esc)" aria-label="Select" aria-pressed="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 12 8-5.5 1.5L10 19 6 3.5Z"/></svg><span class="tool-label">Select</span></button>
+          <button class="tool-btn" data-tool="node" title="Add a point (1 or N)" aria-label="Add point" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5" fill="currentColor"/><circle cx="12" cy="12" r="8"/></svg><span class="tool-label">Point</span><kbd>1</kbd></button>
+          <button class="tool-btn" data-tool="line" title="Draw a line (2 or L)" aria-label="Draw line" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4.5 18.5 5-8 5 4 5-8"/><circle cx="4.5" cy="18.5" r="1.8" fill="currentColor"/><circle cx="19.5" cy="6.5" r="1.8" fill="currentColor"/></svg><span class="tool-label">Line</span><kbd>2</kbd></button>
+          <button class="tool-btn" data-tool="area" title="Draw an area (3 or A)" aria-label="Draw area" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 9 8-5.5 8 6-3 9.5H7L4 9Z" fill="currentColor" fill-opacity=".14"/></svg><span class="tool-label">Area</span><kbd>3</kbd></button>
+        </nav>
+
+        <div class="qe-group qe-history" role="group" aria-label="History">
+          <button class="qe-iconbtn" id="undoBtn" title="Undo (Z)" aria-label="Undo" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7 4.5 11.5 9 16M5 11.5h9a5 5 0 0 1 0 10h-2.5" transform="translate(0 -3)"/></svg></button>
+          <button class="qe-iconbtn" id="redoBtn" title="Redo (Shift+Z)" aria-label="Redo" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 7 4.5 4.5L15 16m4-4.5h-9a5 5 0 0 0 0 10h2.5" transform="translate(0 -3)"/></svg></button>
+        </div>
+
         <div class="qe-search">
-          <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <input id="searchInput" type="search" placeholder="Search features…" aria-label="Search map features" autocomplete="off" />
+          <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+          <input id="searchInput" type="search" placeholder="Search features, e.g. highway=residential" aria-label="Search map features" autocomplete="off" />
           <span id="searchCount" class="search-count" aria-live="polite"></span>
+          <button id="searchPanelBtn" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
+        </div>
+
+        <div class="qe-spacer"></div>
+
+        <div class="qe-group qe-actions" role="toolbar" aria-label="Editor actions">
+          <button class="qe-iconbtn" id="themeBtn" title="Toggle dark mode (D)" aria-label="Toggle dark mode"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg></button>
+          <button class="qe-iconbtn" id="helpBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg></button>
+          <button class="qe-btn secondary" id="loginBtn" title="Sign in with OpenStreetMap">Sign in</button>
+          <button class="qe-btn" id="uploadBtn" title="Review and upload changes (S)">Upload <span id="changeBadge" class="change-badge">0</span></button>
         </div>
       </header>
 
-      <div class="qe-float qe-batch" id="batchBar" hidden>
-        <button class="qe-btn secondary small" id="selectMatchesBtn" type="button" title="Select every search match">Select all matches</button>
-        <button class="qe-btn secondary small" id="batchTagBtn" type="button" title="Set a tag on every selected object">Edit tags…</button>
-        <button class="qe-btn ghost small" id="batchDeleteBtn" type="button" title="Delete every selected object">Delete</button>
-      </div>
-
-      <!-- Top right: actions -->
-      <div class="qe-float qe-actions" role="toolbar" aria-label="Editor actions">
-        <button class="qe-iconbtn" id="undoBtn" title="Undo (Z)" aria-label="Undo" disabled>
-          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M9 7 4.5 11.5 9 16M5 11.5h9.5a5 5 0 0 1 0 10H12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -4)"/></svg>
-        </button>
-        <button class="qe-iconbtn" id="redoBtn" title="Redo (Shift+Z)" aria-label="Redo" disabled>
-          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="m15 7 4.5 4.5L15 16m4-4.5H9.5a5 5 0 0 0 0 10H12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -4)"/></svg>
-        </button>
-        <span class="qe-sep" aria-hidden="true"></span>
-        <button class="qe-iconbtn" id="themeBtn" title="Toggle dark mode (D)" aria-label="Toggle dark mode">
-          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
-        </button>
-        <button class="qe-iconbtn" id="helpBtn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
-          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
-        <span class="qe-sep" aria-hidden="true"></span>
-        <button class="qe-btn secondary small" id="loginBtn" title="Sign in with OpenStreetMap">Sign in</button>
-        <button class="qe-btn small" id="uploadBtn" title="Review and upload changes (S)">
-          Upload <span id="changeBadge" class="change-badge">0</span>
-        </button>
-      </div>
-
-      <!-- Bottom centre: tool dock -->
-      <nav class="qe-float qe-dock qe-toolbar" aria-label="Editing tools">
-        <button class="tool-btn active" data-tool="select" title="Select / move (V)" aria-label="Select and move" aria-pressed="true">
-          <span><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m5 3 14 8-6 1.8L10.5 19 5 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><small>Select</small>
-        </button>
-        <button class="tool-btn" data-tool="node" title="Add node (N)" aria-label="Add node" aria-pressed="false">
-          <span><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/></svg></span><small>Node</small>
-        </button>
-        <button class="tool-btn" data-tool="line" title="Draw line (L)" aria-label="Draw line" aria-pressed="false">
-          <span><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m5 18 5-8 5 4 4-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="5" cy="18" r="2" fill="currentColor"/><circle cx="19" cy="6" r="2" fill="currentColor"/></svg></span><small>Line</small>
-        </button>
-        <button class="tool-btn" data-tool="area" title="Draw area (A)" aria-label="Draw area" aria-pressed="false">
-          <span><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="m4 9 8-5 8 6-3 9H7L4 9Z" fill="currentColor" fill-opacity=".15" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><small>Area</small>
-        </button>
-        <button class="tool-btn" data-tool="delete" title="Delete elements (Backspace)" aria-label="Delete" aria-pressed="false">
-          <span><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><small>Delete</small>
-        </button>
-        <span class="qe-sep" aria-hidden="true"></span>
-        <button class="tool-btn" id="splitBtn" title="Split selected way at selected node" aria-label="Split way">
-          <span><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="6" cy="6.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6" cy="17.5" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 8 20 18M8 16 20 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><small>Split</small>
-        </button>
-        <button class="tool-btn" id="searchPanelBtn" title="Search (F)" aria-label="Search">
-          <span><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><small>Find</small>
-        </button>
-      </nav>
-
-      <!-- Right: inspector -->
-      <aside class="qe-float qe-sidebar qe-inspector" id="inspector" aria-label="Editor panels">
-        <div class="qe-inspector-head">
-          <div class="qe-sidebar-tabs" role="tablist">
-            <button role="tab" class="active" data-panel="presets" aria-selected="true" title="Presets (T)">
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Presets</span>
-            </button>
-            <button role="tab" data-panel="tags" aria-selected="false" title="Tags (T)">
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3.5 12.5V4.5h8l9 9-8 8-9-9Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="8" cy="9" r="1.4" fill="currentColor"/></svg><span>Tags</span>
-            </button>
-            <button role="tab" data-panel="validation" aria-selected="false" title="Validation (E)">
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="m8 12.5 3 3 5-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Issues</span>
-            </button>
-            <button role="tab" data-panel="changes" aria-selected="false" title="Changes (C)">
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 20h4L19.5 9.5a2.1 2.1 0 0 0-3-3L6 17l-1 3Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Changes</span>
-            </button>
-            <button role="tab" data-panel="layers" aria-selected="false" title="Imagery and layers (B)">
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m12 4 9 5-9 5-9-5 9-5Zm-9 10 9 5 9-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><span>Layers</span>
-            </button>
-          </div>
-          <button class="qe-iconbtn" id="panelToggle" type="button" title="Hide or show panel" aria-label="Hide or show panel" aria-expanded="true" aria-controls="sidebarContent">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
+      <!-- Left sidebar: feature editor -->
+      <aside class="qe-sidebar" id="inspector" aria-label="Editor panels">
+        <div class="qe-sidebar-tabs" role="tablist">
+          <button role="tab" class="active" data-panel="presets" aria-selected="true" title="Feature types (T)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span>Features</span></button>
+          <button role="tab" data-panel="tags" aria-selected="false" title="Tags (T)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12.5v-8h8l9 9-8 8-9-9Z"/><circle cx="8" cy="9" r="1.2" fill="currentColor"/></svg><span>Tags</span></button>
+          <button role="tab" data-panel="validation" aria-selected="false" title="Issues (E)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 2.8 19.5h18.4L12 4ZM12 10v4.5M12 17.5h.01"/></svg><span>Issues</span><b class="tab-badge" id="issueTabBadge" hidden>0</b></button>
+          <button role="tab" data-panel="changes" aria-selected="false" title="Changes (C)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20h4L19.5 9.5a2.1 2.1 0 0 0-3-3L6 17l-1 3Z"/></svg><span>Changes</span><b class="tab-badge" id="changeTabBadge" hidden>0</b></button>
+          <button role="tab" data-panel="layers" aria-selected="false" title="Background and map data (B)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4 9 5-9 5-9-5 9-5Zm-9 10 9 5 9-5"/></svg><span>Map</span></button>
         </div>
         <div id="sidebarContent" class="qe-sidebar-content" role="tabpanel"></div>
+        <div class="qe-resizer" id="sidebarResizer" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
       </aside>
+      <button class="qe-sidebar-handle" id="panelToggle" type="button" title="Hide or show sidebar" aria-label="Hide or show sidebar" aria-expanded="true" aria-controls="sidebarContent"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg></button>
 
-      <!-- Bottom left: status -->
-      <footer class="qe-float qe-statusbar">
+      <!-- Map stage -->
+      <main class="qe-stage qe-map-wrap">
+        <div id="map" role="application" aria-label="OpenStreetMap map"></div>
+        <div id="dataStatus" class="qe-data-status" role="status" aria-live="polite" hidden></div>
+
+        <div id="drawHint" class="qe-modebar" hidden>
+          <span class="mb-icon" id="drawIcon" aria-hidden="true"></span>
+          <div class="mb-text"><strong id="drawTitle"></strong><span id="drawHintText"></span></div>
+          <span class="mb-measure" id="drawMeasure"></span>
+          <button type="button" class="mb-btn" id="drawUndoBtn" title="Remove last point (Backspace)" aria-label="Remove last point"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7 4.5 11.5 9 16M5 11.5h9a5 5 0 0 1 0 10h-2.5" transform="translate(0 -3)"/></svg></button>
+          <button type="button" class="mb-btn primary" id="drawFinishBtn" title="Finish (Enter)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><span>Finish</span></button>
+          <button type="button" class="mb-btn" id="drawCancelBtn" title="Cancel (Esc)" aria-label="Cancel drawing"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+        </div>
+
+        <div class="qe-batch" id="batchBar" hidden>
+          <button class="qe-btn secondary small" id="selectMatchesBtn" type="button" title="Select every search match">Select all matches</button>
+          <button class="qe-btn secondary small" id="batchTagBtn" type="button" title="Set a tag on every selected object">Edit tags…</button>
+          <button class="qe-btn secondary small danger-text" id="batchDeleteBtn" type="button" title="Delete every selected object">Delete</button>
+        </div>
+
+        <div class="qe-mapcontrols" role="group" aria-label="Map controls">
+          <div class="mc-group">
+            <button class="mc-btn" id="zoomInBtn" title="Zoom in (+)" aria-label="Zoom in"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button class="mc-btn" id="zoomOutBtn" title="Zoom out (−)" aria-label="Zoom out"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          </div>
+          <div class="mc-group">
+            <button class="mc-btn" id="locateBtn" title="Show my location" aria-label="Show my location"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+            <button class="mc-btn" id="fitBtn" title="Zoom to my edits and data" aria-label="Zoom to data"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg></button>
+          </div>
+          <div class="mc-group">
+            <button class="mc-btn" id="layersBtn" title="Background and map data (B)" aria-label="Background and map data"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 4 9 5-9 5-9-5 9-5Zm-9 10 9 5 9-5"/></svg></button>
+          </div>
+        </div>
+
+        <div id="mapAttribution" class="map-attribution"></div>
+        <div id="toasts"></div>
+      </main>
+
+      <!-- Footer: scale, status, coordinates -->
+      <footer class="qe-footer">
+        <div id="footerScale" class="footer-scale"></div>
         <span id="statusMessage" class="status-message">Ready</span>
         <span class="status-right">
           <span id="statusCoords">—</span>

@@ -196,3 +196,144 @@ export function isReferenced(graph: Graph, ref: ElementRef): boolean {
 export function keyOf(ref: ElementRef): string {
   return elementKey(ref.type, ref.id);
 }
+
+/* ---------------------------------------------------------------------------
+   Drawing-related operations (connect, reverse, merge). Pure graph edits.
+   ------------------------------------------------------------------------- */
+
+/** Squared distance from point p to segment ab in a local equirectangular frame. */
+function localSegmentDistance(
+  p: { lat: number; lon: number },
+  a: { lat: number; lon: number },
+  b: { lat: number; lon: number },
+): number {
+  const k = Math.cos((p.lat * Math.PI) / 180);
+  const px = p.lon * k;
+  const ax = a.lon * k;
+  const bx = b.lon * k;
+  const dx = bx - ax;
+  const dy = b.lat - a.lat;
+  const lengthSquared = dx * dx + dy * dy;
+  const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (p.lat - a.lat) * dy) / lengthSquared));
+  return Math.hypot(px - (ax + t * dx), p.lat - (a.lat + t * dy));
+}
+
+/**
+ * Insert an existing node into a way at the segment closest to the node, so a
+ * drawn line can join a road mid-way (iD/JOSM "connect"). Returns false when
+ * the node is already adjacent there or the way is unusable.
+ */
+export function insertNodeInWay(graph: Graph, wayId: OsmId, nodeId: OsmId): boolean {
+  const way = graph.way(wayId);
+  const node = graph.node(nodeId);
+  if (!way || !node || way.nodes.length < 2) return false;
+  let bestIndex = -1;
+  let bestDistance = Infinity;
+  for (let i = 0; i < way.nodes.length - 1; i++) {
+    const a = graph.node(way.nodes[i]);
+    const b = graph.node(way.nodes[i + 1]);
+    if (!a || !b) continue;
+    const distance = localSegmentDistance(node, a, b);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestIndex = i;
+    }
+  }
+  if (bestIndex < 0) return false;
+  if (way.nodes[bestIndex] === nodeId || way.nodes[bestIndex + 1] === nodeId) return false;
+  way.nodes.splice(bestIndex + 1, 0, nodeId);
+  return true;
+}
+
+const flipValue = (value: string): string => {
+  switch (value) {
+    case 'yes': case 'true': case '1': return '-1';
+    case '-1': case 'reverse': return 'yes';
+    case 'forward': return 'backward';
+    case 'backward': return 'forward';
+    case 'up': return 'down';
+    case 'down': return 'up';
+    case 'left': return 'right';
+    case 'right': return 'left';
+    default: return value;
+  }
+};
+
+/** Reverse a way's direction and flip direction-dependent tags, like iD's "Reverse". */
+export function reverseWay(graph: Graph, wayId: OsmId): boolean {
+  const way = graph.way(wayId);
+  if (!way || way.nodes.length < 2) return false;
+  way.nodes.reverse();
+  const tags: Tags = {};
+  for (const [key, value] of Object.entries(way.tags)) {
+    let nextKey = key;
+    let nextValue = value;
+    if (key === 'oneway' || key === 'direction' || key === 'incline' || key === 'side') nextValue = flipValue(value);
+    if (key === 'incline' && /^-?\d+(\.\d+)?%?$/.test(value)) nextValue = value.startsWith('-') ? value.slice(1) : `-${value}`;
+    if (/:forward$/.test(key)) nextKey = key.replace(/:forward$/, ':backward');
+    else if (/:backward$/.test(key)) nextKey = key.replace(/:backward$/, ':forward');
+    tags[nextKey] = nextValue;
+  }
+  way.tags = tags;
+  return true;
+}
+
+/**
+ * Merge two nodes into one at the position of `target` (the node the user dropped
+ * onto). The older server node survives so OSM history is preserved. Refuses when
+ * tags conflict or a way would collapse. Returns the surviving node id.
+ */
+export function mergeNodes(graph: Graph, targetId: OsmId, draggedId: OsmId): OsmId | undefined {
+  if (targetId === draggedId) return undefined;
+  const target = graph.node(targetId);
+  const dragged = graph.node(draggedId);
+  if (!target || !dragged) return undefined;
+
+  for (const [key, value] of Object.entries(dragged.tags)) {
+    if (key in target.tags && target.tags[key] !== value) return undefined;
+  }
+
+  let keepId = targetId;
+  let dropId = draggedId;
+  if (draggedId > 0 && (targetId < 0 || draggedId < targetId)) {
+    keepId = draggedId;
+    dropId = targetId;
+  }
+  const keep = graph.node(keepId)!;
+  const drop = graph.node(dropId)!;
+
+  // Dry run so a refusal leaves the graph untouched.
+  const rewrites = new Map<OsmId, OsmId[]>();
+  for (const way of graph.parentWays(dropId).concat(graph.parentWays(keepId))) {
+    const mapped = way.nodes.map((id) => (id === dropId ? keepId : id));
+    const collapsed = mapped.filter((id, index) => index === 0 || id !== mapped[index - 1]);
+    const closed = collapsed.length > 1 && collapsed[0] === collapsed.at(-1);
+    const distinct = new Set(collapsed).size;
+    if (distinct < 2 || (closed && distinct < 3)) return undefined;
+    rewrites.set(way.id, collapsed);
+  }
+
+  keep.lat = target.lat;
+  keep.lon = target.lon;
+  keep.tags = { ...drop.tags, ...keep.tags };
+  for (const [wayId, nodes] of rewrites) {
+    const way = graph.way(wayId);
+    if (way) way.nodes = nodes;
+  }
+  for (const relation of graph.ofType('relation')) {
+    for (const member of relation.members) {
+      if (member.type === 'node' && member.ref === dropId) member.ref = keepId;
+    }
+  }
+  graph.delete('node', dropId);
+  return keepId;
+}
+
+/** Insert a brand-new vertex into a way at a given position (used by midpoint handles). */
+export function addVertexToWay(graph: Graph, wayId: OsmId, index: number, lat: number, lon: number): OsmId | undefined {
+  const way = graph.way(wayId);
+  if (!way || index < 1 || index > way.nodes.length - 1) return undefined;
+  const id = addNode(graph, lat, lon);
+  way.nodes.splice(index, 0, id);
+  return id;
+}

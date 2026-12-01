@@ -5,6 +5,8 @@ import { type Preset, categories, matchPreset, presets, searchPresets } from '..
 import { countBySeverity } from '../core/validation';
 import { areaSquareMeters, computeChanges, coreBackend, coreVersion, lengthMeters } from '../wasm/bridge';
 import { findImagery, imagerySources } from '../imagery/sources';
+import { geometryIcon, icons, presetIcon } from './icons';
+import type { EditAction } from './map';
 
 export type PanelId = 'presets' | 'tags' | 'validation' | 'changes' | 'layers';
 
@@ -20,6 +22,8 @@ export interface SidebarCallbacks {
   onDiscard(): void;
   onUpload(): void;
   onAddMember(ref: ElementRef): void;
+  getActions(): EditAction[];
+  onAction(id: EditAction['id']): void;
   getToggles(): SidebarToggles;
   getImageryBlacklist(): RegExp[];
   onToggle(name: keyof SidebarToggles, value: boolean): void;
@@ -41,6 +45,7 @@ export class Sidebar {
   panel: PanelId = 'presets';
   private content: HTMLElement;
   private presetQuery = '';
+  private tagView: 'list' | 'text' = 'list';
   private unsubscribe: () => void;
 
   constructor(
@@ -113,12 +118,30 @@ export class Sidebar {
         break;
     }
 
+    this.updateBadges();
+
     if (activeId) {
       const replacement = this.content.querySelector<HTMLInputElement>(`#${CSS.escape(activeId)}`);
       if (replacement) {
         replacement.focus();
         if (cursor !== null) replacement.setSelectionRange(cursor, cursor);
       }
+    }
+  }
+
+  private updateBadges(): void {
+    const counts = countBySeverity(this.state.issues);
+    const problems = counts.error + counts.warning;
+    const issueBadge = document.getElementById('issueTabBadge');
+    if (issueBadge) {
+      issueBadge.hidden = problems === 0;
+      issueBadge.textContent = String(problems);
+    }
+    const changeBadge = document.getElementById('changeTabBadge');
+    if (changeBadge) {
+      const total = computeChanges(this.state.history.base, this.state.graph).length;
+      changeBadge.hidden = total === 0;
+      changeBadge.textContent = String(total);
     }
   }
 
@@ -146,41 +169,55 @@ export class Sidebar {
       found = found.filter((preset) => preset.geometry.includes('node'));
     }
 
+    const geoIcons = (preset: Preset): string =>
+      (['node', 'way', 'area'] as const).filter((g) => preset.geometry.includes(g)).map((g) => geometryIcon(g)).join('');
     const grouped = categories
       .map((category) => {
         const items = found.filter((preset) => preset.category === category);
         if (items.length === 0) return '';
-        return `<div class="preset-category">${escapeHtml(category)}</div><div class="preset-grid">${items
+        return `<div class="preset-category">${escapeHtml(category)}</div><div class="preset-list">${items
           .map(
-            (preset) => `<button class="preset-btn" data-action="preset" data-id="${escapeHtml(preset.id)}" title="Apply ${escapeHtml(preset.label)}"><span>${preset.icon}</span>${escapeHtml(preset.label)}</button>`,
+            (preset) => `<button class="preset-item" data-action="preset" data-id="${escapeHtml(preset.id)}" title="${element ? 'Apply' : 'Add'} ${escapeHtml(preset.label)}"><span class="pi-icon">${presetIcon(preset)}</span><span class="pi-text"><strong>${escapeHtml(preset.label)}</strong><small>${escapeHtml(Object.entries(preset.tags).map(([k, v]) => `${k}=${v}`).join(', '))}</small></span><span class="pi-geo">${geoIcons(preset)}</span></button>`,
           )
           .join('')}</div>`;
       })
       .join('');
 
-    return `${header}
+    const intro = element
+      ? `<div class="panel-title">What is this? <span class="muted">${found.length} types</span></div>`
+      : `<div class="panel-title">Add a feature <span class="muted">${found.length} types</span></div>`;
+    return `${header}${this.actionsHtml()}
       <div class="panel-section">
-        <div class="panel-title">Presets <span class="muted">${found.length} available</span></div>
-        <input id="presetSearch" class="preset-search" type="search" placeholder="Find a preset…" value="${escapeHtml(this.presetQuery)}" aria-label="Find a preset" />
-        ${found.length ? grouped : '<div class="panel-empty">No preset matches that search.</div>'}
-        <div class="hint-box" style="margin-top:14px">${
-          element
-            ? 'Applying a preset adds its tags to the selected feature. You can fine-tune them in the Tags tab.'
-            : 'Select or create an object first, or pick a preset to start drawing one.'
-        }</div>
+        ${intro}
+        <input id="presetSearch" class="preset-search" type="search" placeholder="Search feature types…" value="${escapeHtml(this.presetQuery)}" aria-label="Search feature types" />
+        ${found.length ? grouped : '<div class="panel-empty"><strong>No match</strong>Try a different word, or add tags by hand in the Tags tab.</div>'}
+        ${element ? '' : '<div class="hint-box" style="margin-top:14px">Pick a type, then click the map to place it. Or choose a drawing tool in the toolbar and pick the type afterwards.</div>'}
       </div>`;
+  }
+
+  /** Buttons for what can be done with the current selection (split, reverse, delete…). */
+  private actionsHtml(): string {
+    const actions = this.callbacks.getActions();
+    if (actions.length === 0) return '';
+    return `<div class="action-row">${actions
+      .map((action) => `<button type="button" data-action="edit-${action.id}" class="${action.danger ? 'danger' : ''}" title="${escapeHtml(action.label)}${action.key ? ` (${escapeHtml(action.key)})` : ''}">${action.icon}<span>${escapeHtml(action.id === 'zoom' ? 'Zoom to' : action.id === 'copy' ? 'Copy' : action.label.split(' ')[0])}</span></button>`)
+      .join('')}</div>`;
   }
 
   private elementHeaderHtml(element: OsmElement, ref: ElementRef): string {
     const preset = matchPreset(element);
-    const icon = preset?.icon ?? (element.type === 'node' ? '◉' : element.type === 'way' ? '╱' : '🔗');
-    return `<div class="element-header"><span class="element-icon">${icon}</span><div><strong>${escapeHtml(displayName(element))}</strong><small>${shortId(ref)} · v${element.version}</small></div></div>`;
+    const kind = element.type === 'node' ? 'node' : element.type === 'way' ? (this.state.graph.isClosed(element) ? 'area' : 'way') : 'relation';
+    const icon = preset ? presetIcon(preset) : geometryIcon(kind);
+    const isVertex = element.type === 'node' && this.state.graph.parentWays(element.id).length > 0;
+    const kindLabel = preset?.label ?? (kind === 'node' ? (isVertex ? 'Vertex' : 'Point') : kind === 'area' ? 'Area' : kind === 'way' ? 'Line' : 'Relation');
+    const extra = this.state.selection.size > 1 ? ` · +${this.state.selection.size - 1} more selected` : '';
+    return `<div class="element-header"><span class="element-icon">${icon}</span><div class="element-text"><strong>${escapeHtml(Object.keys(element.tags).length ? displayName(element) : `Untagged ${kindLabel.toLowerCase()}`)}</strong><small>${escapeHtml(kindLabel)} · ${shortId(ref)}${element.id < 0 ? ' <span class="new-pill">New</span>' : ` · v${element.version}`}${extra}</small></div></div>`;
   }
 
   private tagsHtml(): string {
     const element = this.selectionElement();
     if (!element || !this.state.firstSelection) {
-      return '<div class="panel-empty">Select a feature on the map to edit its tags.</div>';
+      return `<div class="panel-empty"><strong>Nothing selected</strong>Click a point, line or area on the map to see and edit its tags.</div>`;
     }
     const ref = this.state.firstSelection;
     const entries = Object.entries(element.tags);
@@ -199,7 +236,10 @@ export class Sidebar {
           .join('')}</div>`
       : '';
 
-    const rows = entries.length
+    const textValue = entries.map(([key, value]) => `${key}=${value}`).join('\n');
+    const rows = this.tagView === 'text'
+      ? `<textarea id="tagText" class="tag-text" spellcheck="false" aria-label="Tags as text" placeholder="key=value, one per line">${escapeHtml(textValue)}</textarea><div class="muted" style="margin-top:4px;font-size:11.5px">One tag per line as key=value. Changes apply when you click away.</div>`
+      : entries.length
       ? entries
           .map(
             ([key, value], index) => `<div class="tag-row">
@@ -209,7 +249,7 @@ export class Sidebar {
             </div>`,
           )
           .join('')
-      : '<div class="panel-empty">No tags yet. Add one below or apply a preset.</div>';
+      : '<div class="panel-empty"><strong>No tags yet</strong>Choose a type in the Features tab, or add a tag below.</div>';
 
     const facts: string[] = [];
     if (element.type === 'node') {
@@ -242,15 +282,15 @@ export class Sidebar {
           </div>`
         : '';
 
-    return `${this.elementHeaderHtml(element, ref)}
+    return `${this.elementHeaderHtml(element, ref)}${this.actionsHtml()}
       <div class="hint-box" style="margin-bottom:14px">${facts.join(' · ')}</div>
       ${fields}
-      <div class="panel-section"><div class="panel-title">Tags <span class="muted">${entries.length}</span></div>${rows}
-        <div class="add-row">
+      <div class="panel-section"><div class="panel-title">Tags <span class="seg" role="group" aria-label="Tag view"><button type="button" data-action="tag-view" data-view="list" class="${this.tagView === 'list' ? 'active' : ''}">${icons.list}List</button><button type="button" data-action="tag-view" data-view="text" class="${this.tagView === 'text' ? 'active' : ''}">${icons.text}Text</button></span></div>${rows}
+        ${this.tagView === 'text' ? '' : `<div class="add-row">
           <input id="newTagKey" placeholder="key" aria-label="New tag key" />
           <input id="newTagValue" placeholder="value" aria-label="New tag value" />
           <button class="qe-btn secondary small" data-action="add-tag" type="button">Add</button>
-        </div>
+        </div>`}
       </div>
       ${members}
       ${
@@ -354,6 +394,10 @@ export class Sidebar {
     const ref = this.state.firstSelection;
     const element = this.selectionElement();
 
+    if (action?.startsWith('edit-')) {
+      this.callbacks.onAction(action.slice(5) as EditAction['id']);
+      return;
+    }
     switch (action) {
       case 'preset': {
         const preset = presets.find((item) => item.id === target.dataset.id);
@@ -369,6 +413,10 @@ export class Sidebar {
       }
       case 'add-tag':
         this.addTag();
+        return;
+      case 'tag-view':
+        this.tagView = target.dataset.view === 'text' ? 'text' : 'list';
+        this.render();
         return;
       case 'remove-member': {
         if (element?.type !== 'relation' || !ref) return;
@@ -433,6 +481,19 @@ export class Sidebar {
     }
     if (action === 'toggle-reference-labels') {
       this.callbacks.onToggle('referenceLabels', (input as HTMLInputElement).checked);
+      return;
+    }
+
+    if (input.id === 'tagText' && element && ref) {
+      const tags: Record<string, string> = {};
+      for (const line of (input as unknown as HTMLTextAreaElement).value.split('\n')) {
+        const at = line.indexOf('=');
+        if (at < 1) continue;
+        const key = line.slice(0, at).trim();
+        const value = line.slice(at + 1).trim();
+        if (key && value && !/\s/.test(key)) tags[key] = value;
+      }
+      this.state.perform('Edit tags', (graph) => setTags(graph, ref, tags));
       return;
     }
 
