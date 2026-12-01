@@ -28,7 +28,7 @@ accessible colour scheme and a logo that is ours.
 - Free global imagery sources (Esri World Imagery, Sentinel-2 cloudless, NASA GIBS, OSM, Carto, OpenTopoMap) with correct attribution.
 - OSM data in a typed, undoable graph: nodes, ways, relations and tags.
 - Tools: select/move nodes, draw lines and areas, delete, tag editor, presets.
-- One-click OSM sign-in (OAuth 2.0 PKCE) — no client ID to paste; the maintainer's client ID is built in.
+- One-click OSM sign-in using `osm-auth` (OAuth 2.0 PKCE); no client ID to paste.
 - OSM data loads automatically for the map view (zoom 16+), merged into your working copy without counting as edits.
 - Town, street, place and POI names on the map, including a names-only overlay on aerial imagery.
 - Batch operations: search, select all matches, set/remove a tag or delete them together.
@@ -69,9 +69,7 @@ npm run clean:all       # also remove node_modules and Rust target dirs
 
 ## Sign-in and deployment
 
-Users never enter a client ID: it is compiled into the build from the
-`VITE_OSM_CLIENT_ID` environment variable. (An OAuth client ID is public — PKCE
-has no secret — but it is stored as a GitHub secret so forks use their own.)
+Users never enter a client ID. QuickEdit delegates OAuth 2.0 / PKCE, callback validation and token storage to the `osm-auth` library. The deployment supplies its public OSM OAuth client ID through `VITE_OSM_CLIENT_ID`; PKCE applications do not have a client secret. Forks should register their own application.
 
 **Maintainer setup (once):**
 
@@ -85,8 +83,7 @@ has no secret — but it is stored as a GitHub secret so forks use their own.)
 3. *Settings → Pages → Source: GitHub Actions*. Every push to `main` builds and deploys the site.
 
 **Local development:** copy `.env.example` to `.env.local` and fill in a client ID registered with
-`http://localhost:5173/editor.html`. Without one, the sign-in dialog explains how to supply a custom ID
-under *Advanced options*.
+`http://localhost:5173/editor.html`. Without one, the sign-in dialog explains that the deployment maintainer must configure the application client ID.
 
 ## Project layout
 
@@ -96,7 +93,7 @@ editor.html         Editor shell
 src/landing/        Landing page styles + interactions
 src/editor/         Application bootstrap
 src/core/           OSM model, history, geometry, validation, presets, search
-src/api/            OSM API v0.6 client and OAuth2 PKCE
+src/api/            OSM API v0.6 client and `osm-auth` OAuth2 adapter
 src/imagery/        Free imagery source catalogue
 src/ui/             Components: toolbar, panels, modals, map renderer
 src/styles/         Violet design system (tokens, components, layout)
