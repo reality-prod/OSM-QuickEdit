@@ -93,23 +93,15 @@ export function showHelp(): void {
 export function showAuth(redirectUri: string, onSaved?: () => void): void {
   const endpoint = OAuth2.savedEndpoint();
   const configured = OAuth2.isConfigured(endpoint);
-  const body = `<div class="hint-box">QuickEdit will open openstreetmap.org so you can approve access. It only asks to read and modify the map, and your password is never shared with QuickEdit.</div>
-    <label class="checkrow"><input id="oauthRemember" type="checkbox" ${OAuth2.remembered() ? 'checked' : ''} /> Keep me signed in on this device</label>
-    <details class="advanced">
-      <summary>Advanced options</summary>
-      <label for="oauthEndpoint">OSM server</label>
-      <select id="oauthEndpoint"><option value="production" ${endpoint === 'production' ? 'selected' : ''}>openstreetmap.org (live map)</option><option value="development" ${endpoint === 'development' ? 'selected' : ''}>master.apis.dev.openstreetmap.org (practice server)</option></select>
-      <label for="oauthClientId">Custom client ID <span class="muted">(optional)</span></label>
-      <input id="oauthClientId" type="text" placeholder="Leave empty to use QuickEdit's own" value="${escapeHtml(OAuth2.savedClientId())}" autocomplete="off" />
-      <label for="oauthRedirect">Redirect URI</label><input id="oauthRedirect" type="text" readonly value="${escapeHtml(redirectUri)}" />
-    </details>
-    <div id="authError" class="error-text" ${configured ? 'hidden' : ''}>${configured ? '' : 'Sign-in is not set up in this build yet. Open Advanced options and add a client ID, or ask the maintainer to set the OSM_CLIENT_ID secret.'}</div>`;
+  const body = `<div class="hint-box">QuickEdit will open openstreetmap.org so you can approve access. It only asks to read your profile and modify map data. Your password is never shared with QuickEdit.</div>
+    <label for="oauthEndpoint">OSM server</label>
+    <select id="oauthEndpoint"><option value="production" ${endpoint === 'production' ? 'selected' : ''}>openstreetmap.org (live map)</option><option value="development" ${endpoint === 'development' ? 'selected' : ''}>master.apis.dev.openstreetmap.org (practice server)</option></select>
+    <label for="oauthRedirect">Redirect URI</label><input id="oauthRedirect" type="text" readonly value="${escapeHtml(redirectUri)}" />
+    <div id="authError" class="error-text" ${configured ? 'hidden' : ''}>${configured ? '' : 'Sign-in is not configured for this deployment. Ask the site maintainer to register an OpenStreetMap OAuth 2.0 application and configure its client ID.'}</div>`;
 
   const save = (card: HTMLElement): EndpointName => {
     const endpointValue = card.querySelector<HTMLSelectElement>('#oauthEndpoint')!.value as EndpointName;
-    OAuth2.saveClientId(card.querySelector<HTMLInputElement>('#oauthClientId')!.value);
     OAuth2.saveEndpoint(endpointValue);
-    OAuth2.setRemembered(card.querySelector<HTMLInputElement>('#oauthRemember')!.checked);
     onSaved?.();
     return endpointValue;
   };
@@ -127,7 +119,7 @@ export function showAuth(redirectUri: string, onSaved?: () => void): void {
           const error = card.querySelector<HTMLElement>('#authError')!;
           error.hidden = true;
           try {
-            await new OAuth2(OAuth2.clientIdFor(selected), redirectUri, selected).startLogin();
+            await new OAuth2(OAuth2.builtInClientId(selected), redirectUri, selected).startLogin();
             close();
           } catch (reason) {
             error.textContent = (reason as Error).message;
