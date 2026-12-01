@@ -54,7 +54,7 @@ export class OAuth2 {
       singlepage: true,
       url: server.authorization.replace(/\/oauth2\/authorize$/, ''),
       apiUrl: server.api.replace(/\/api\/0\.6\/?$/, ''),
-    });
+    }) as unknown as OSMAuthClient;
   }
 
   get config(): OAuthEndpoints {
