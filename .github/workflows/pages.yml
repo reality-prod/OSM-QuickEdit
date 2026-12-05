@@ -46,7 +46,7 @@ jobs:
           VITE_OSM_DEV_CLIENT_ID: ${{ secrets.OSM_DEV_CLIENT_ID }}
           VITE_OAUTH_REDIRECT_URI: ${{ vars.OAUTH_REDIRECT_URI }}
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
