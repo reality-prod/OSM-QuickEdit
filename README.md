@@ -7,11 +7,10 @@
 <p align="center"><strong>A friendly, powerful editor for OpenStreetMap.</strong></p>
 <p align="center">TypeScript · Rust + WebAssembly · GPL-3.0-or-later</p>
 
-> **Status: Alpha (`0.2.0-alpha.1`).** The editor, Rust/WASM core, OSM sign-in and
-> upload path are implemented and tested locally. A live upload against the OSM
-> development API with a real account has not been run yet, so treat uploads to
-> the live map with care. See [ROADMAP.md](ROADMAP.md) for the exact definition of
-> each release stage.
+> **Status: Alpha (`0.2.0-alpha.1`).** The editor, Rust/WASM core and direct OSM
+> API upload path are implemented. Authentication and upload still need a
+> repeatable live round-trip against the OSM development server before this can
+> be called beta-ready. See [ROADMAP.md](ROADMAP.md) for release gates.
 
 QuickEdit brings together the best ideas of three remarkable open-source editors:
 
@@ -28,8 +27,8 @@ accessible colour scheme and a logo that is ours.
 - Free global imagery sources (Esri World Imagery, Sentinel-2 cloudless, NASA GIBS, OSM, Carto, OpenTopoMap) with correct attribution.
 - OSM data in a typed, undoable graph: nodes, ways, relations and tags.
 - Tools: select/move nodes, draw lines and areas, delete, tag editor, presets.
-- One-click OSM sign-in using `osm-auth` (OAuth 2.0 PKCE); no client ID to paste.
-- OSM data loads automatically for the map view (zoom 16+), merged into your working copy without counting as edits.
+- OSM sign-in using `osm-auth` (OAuth 2.0 Authorization Code + PKCE); the deployment supplies a public client ID.
+- OSM data loads automatically for the map view (zoom 14+), merged into your working copy without counting as edits.
 - Town, street, place and POI names on the map, including a names-only overlay on aerial imagery.
 - Batch operations: search, select all matches, set/remove a tag or delete them together.
 - OSM API v0.6 client: bbox download, changeset create, upload with `<create>/<modify>/<delete if-unused>`, close, conflict and rate-limit handling.
@@ -69,7 +68,7 @@ npm run clean:all       # also remove node_modules and Rust target dirs
 
 ## Sign-in and deployment
 
-Users never enter a client ID. QuickEdit delegates OAuth 2.0 / PKCE, callback validation and token storage to the `osm-auth` library. The deployment supplies its public OSM OAuth client ID through `VITE_OSM_CLIENT_ID`; PKCE applications do not have a client secret. Forks should register their own application.
+Users never enter a client ID. QuickEdit delegates the PKCE challenge and token exchange to `osm-auth`, and handles the single-page callback explicitly. The deployment supplies its public OSM OAuth client ID through `VITE_OSM_CLIENT_ID`; browser apps must not contain a client secret. Forks should register their own application. The library stores the access token in browser `localStorage`.
 
 **Maintainer setup (once):**
 
