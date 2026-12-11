@@ -48,6 +48,7 @@ for (const relativePath of schemaFiles) {
 }
 
 await writeFile(resolve(dataDirectory, 'LICENSE.md'), await fetchText(schemaBase + 'LICENSE.md'));
+await writeFile(resolve(iconDirectory, 'LICENSE.md'), await fetchText(idBase + 'LICENSE.md'));
 for (const relativePath of iconFiles) {
   const content = await fetchText(idBase + relativePath);
   if (!content.trimStart().startsWith('<svg')) throw new Error(`Unexpected SVG payload: ${relativePath}`);
@@ -63,6 +64,9 @@ const metadata = {
   iconsSource: 'https://github.com/openstreetmap/iD',
   iconsRef: 'develop',
   iconFiles,
+  translationFile: 'translations.en.min.json',
+  translationLocale: 'en',
+  idLicenseFile: 'src/assets/icons/id/LICENSE.md',
   iconLicenses: { id: 'ISC', fontAwesome: 'CC-BY-4.0' },
 };
 await writeFile(resolve(dataDirectory, 'source.json'), JSON.stringify(metadata, null, 2) + '\n');

@@ -28,5 +28,6 @@
   "iconLicenses": {
     "id": "ISC",
     "fontAwesome": "CC-BY-4.0"
-  }
+  },
+  "idLicenseFile": "src/assets/icons/id/LICENSE.md"
 }
