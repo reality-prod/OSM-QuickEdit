@@ -222,7 +222,7 @@ export class OAuth2 {
         throw new Error('Could not connect to the OpenStreetMap token service. Check your internet connection, browser extensions, and network or CORS settings.');
       }
       const responseData: unknown = await response.json().catch(() => ({}));
-      const payload = responseData && typeof responseData === 'object' ? responseData as TokenResponse : {};
+      const payload: TokenResponse = responseData && typeof responseData === 'object' ? responseData as TokenResponse : {};
       if (!response.ok) {
         const detail = payload.error_description || payload.error || response.statusText || 'The token service rejected the request.';
         throw new Error(`OpenStreetMap sign-in failed (${response.status}). ${detail}`);
