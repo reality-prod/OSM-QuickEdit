@@ -410,7 +410,11 @@ export function simplifyWay(graph: Graph, wayId: OsmId, retainedIndices: number[
   );
 
   way.nodes.forEach((id, index) => {
-    if (graph.parentWays(id).some((parent) => parent.id !== wayId) || directlyReferencedNodes.has(id)) {
+    if (
+      Object.keys(graph.node(id)?.tags ?? {}).length > 0 ||
+      graph.parentWays(id).some((parent) => parent.id !== wayId) ||
+      directlyReferencedNodes.has(id)
+    ) {
       keep.add(index);
     }
   });
