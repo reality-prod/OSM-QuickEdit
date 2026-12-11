@@ -51,7 +51,7 @@ describe('OSM OAuth2 PKCE client', () => {
   });
 
   it('exchanges the callback code using the saved PKCE verifier and stores the token', async () => {
-    sessionStorage.setItem('quickedit.oauth.transaction', transaction());
+    sessionStorage.setItem('quickedit.oauth.transaction.expected-state', transaction());
     callbackUrl();
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -73,12 +73,12 @@ describe('OSM OAuth2 PKCE client', () => {
     expect(body.get('redirect_uri')).toBe('https://example.org/editor.html');
     expect(body.get('code_verifier')).toBe('a'.repeat(64));
     expect(oauth.accessToken).toBe('issued-token');
-    expect(sessionStorage.getItem('quickedit.oauth.transaction')).toBeNull();
+    expect(sessionStorage.getItem('quickedit.oauth.transaction.expected-state')).toBeNull();
     expect(window.location.search).toBe('');
   });
 
   it('keeps a non-remembered token in session storage only', async () => {
-    sessionStorage.setItem('quickedit.oauth.transaction', transaction({ remember: false }));
+    sessionStorage.setItem('quickedit.oauth.transaction.expected-state', transaction({ remember: false }));
     callbackUrl();
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
@@ -95,7 +95,7 @@ describe('OSM OAuth2 PKCE client', () => {
   });
 
   it('rejects a callback with a mismatched state without contacting the token endpoint', async () => {
-    sessionStorage.setItem('quickedit.oauth.transaction', transaction());
+    sessionStorage.setItem('quickedit.oauth.transaction.expected-state', transaction());
     callbackUrl('attacker-state');
     const fetchMock = vi.fn();
     const oauth = new OAuth2('test-client', 'https://example.org/editor.html', 'production', true, fetchMock);
@@ -119,7 +119,7 @@ describe('OSM OAuth2 PKCE client', () => {
   });
 
   it('surfaces token endpoint errors with their OAuth description', async () => {
-    sessionStorage.setItem('quickedit.oauth.transaction', transaction());
+    sessionStorage.setItem('quickedit.oauth.transaction.expected-state', transaction());
     callbackUrl();
     const fetchMock = vi.fn().mockResolvedValue({
       ok: false,
