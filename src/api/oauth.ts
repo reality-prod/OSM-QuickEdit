@@ -32,7 +32,7 @@ interface OAuthTransaction {
 }
 interface TokenResponse { access_token?: string; error?: string; error_description?: string; }
 
-const TRANSACTION_KEY = 'quickedit.oauth.transaction';
+const TRANSACTION_PREFIX = 'quickedit.oauth.transaction.';
 const TOKEN_PREFIX = 'quickedit.oauth.token.';
 const REMEMBER_KEY = 'quickedit.oauth.remember';
 const SCOPES = 'read_prefs write_api';
@@ -145,7 +145,7 @@ export class OAuth2 {
       endpoint: this.endpoint,
       remember: this.remember,
     };
-    storageWrite(sessionStorage, TRANSACTION_KEY, JSON.stringify(transaction));
+    storageWrite(sessionStorage, TRANSACTION_PREFIX + transaction.state, JSON.stringify(transaction));
     const authorize = new URL(this.config.authorization);
     authorize.search = new URLSearchParams({
       response_type: 'code',
@@ -169,15 +169,17 @@ export class OAuth2 {
       for (const key of ['code', 'state', 'error', 'error_description']) url.searchParams.delete(key);
       window.history.replaceState(window.history.state, '', url.toString());
     };
+    const returnedState = url.searchParams.get('state');
+    const transactionKey = returnedState ? TRANSACTION_PREFIX + returnedState : undefined;
     if (oauthError) {
       const description = url.searchParams.get('error_description') || oauthError;
-      storageRemove(sessionStorage, TRANSACTION_KEY);
+      if (transactionKey) storageRemove(sessionStorage, transactionKey);
       cleanUrl();
       throw new Error(`OpenStreetMap authorization was denied: ${description}`);
     }
 
-    const rawTransaction = storageRead(sessionStorage, TRANSACTION_KEY);
-    storageRemove(sessionStorage, TRANSACTION_KEY);
+    const rawTransaction = transactionKey ? storageRead(sessionStorage, transactionKey) : null;
+    if (transactionKey) storageRemove(sessionStorage, transactionKey);
     if (!rawTransaction) {
       cleanUrl();
       throw new Error('The sign-in session expired or was opened in another browser tab. Start sign-in again.');
