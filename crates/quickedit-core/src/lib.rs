@@ -5,6 +5,7 @@ pub mod diff;
 pub mod geometry;
 pub mod osm;
 pub mod validation;
+pub mod vector;
 pub mod wasm;
 pub mod xml;
 
