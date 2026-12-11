@@ -1,4 +1,4 @@
-import { endpoints, OAuth2, type EndpointName } from '../api/oauth';
+import { endpoints, OAuth2, oauthErrorMessage, type EndpointName } from '../api/oauth';
 import { shortcuts } from '../core/shortcuts';
 import { type Change, displayName } from '../core/types';
 import { type OsmUser } from '../api/client';
@@ -90,20 +90,23 @@ export function showHelp(): void {
   openModal({ title: 'Keyboard shortcuts', description: 'Work at map speed — inspired by iD and JOSM.', bodyHtml: body, actions: [{ label: 'Got it', kind: 'primary' }] });
 }
 
-export function showAuth(redirectUri: string, onSaved?: (endpoint: EndpointName) => void): void {
+export function showAuth(redirectUri: string, onSaved?: (endpoint: EndpointName, remember: boolean) => void): void {
   const endpoint = OAuth2.savedEndpoint();
   const configured = OAuth2.isConfigured(endpoint);
   const body = `<div class="hint-box">QuickEdit will open openstreetmap.org so you can approve access. It only asks to read your profile and modify map data. Your password is never shared with QuickEdit.</div>
     <label for="oauthEndpoint">OSM server</label>
     <select id="oauthEndpoint"><option value="production" ${endpoint === 'production' ? 'selected' : ''}>openstreetmap.org (live map)</option><option value="development" ${endpoint === 'development' ? 'selected' : ''}>master.apis.dev.openstreetmap.org (practice server)</option></select>
     <label for="oauthRedirect">Redirect URI</label><input id="oauthRedirect" type="text" readonly value="${escapeHtml(redirectUri)}" />
+    <label class="checkrow"><input id="oauthRemember" type="checkbox" ${OAuth2.savedRemember() ? 'checked' : ''} /> Remember me on this device</label>
     <div id="authError" class="error-text" ${configured ? 'hidden' : ''}>${configured ? '' : 'Sign-in is not configured for this deployment. Ask the site maintainer to register an OpenStreetMap OAuth 2.0 application and configure its client ID.'}</div>`;
 
-  const save = (card: HTMLElement): EndpointName => {
+  const save = (card: HTMLElement): { endpoint: EndpointName; remember: boolean } => {
     const endpointValue = card.querySelector<HTMLSelectElement>('#oauthEndpoint')!.value as EndpointName;
+    const remember = card.querySelector<HTMLInputElement>('#oauthRemember')!.checked;
     OAuth2.saveEndpoint(endpointValue);
-    onSaved?.(endpointValue);
-    return endpointValue;
+    OAuth2.saveRemember(remember);
+    onSaved?.(endpointValue, remember);
+    return { endpoint: endpointValue, remember };
   };
 
   openModal({
@@ -115,14 +118,14 @@ export function showAuth(redirectUri: string, onSaved?: (endpoint: EndpointName)
         label: 'Continue to OpenStreetMap',
         kind: 'primary',
         onClick: async (close, card) => {
-          const selected = save(card);
           const error = card.querySelector<HTMLElement>('#authError')!;
           error.hidden = true;
           try {
-            await new OAuth2(OAuth2.builtInClientId(selected), redirectUri, selected).startLogin();
+            const { endpoint: selected, remember } = save(card);
+            await new OAuth2(OAuth2.builtInClientId(selected), redirectUri, selected, remember).startLogin();
             close();
           } catch (reason) {
-            error.textContent = (reason as Error).message;
+            error.textContent = oauthErrorMessage(reason);
             error.hidden = false;
           }
         },

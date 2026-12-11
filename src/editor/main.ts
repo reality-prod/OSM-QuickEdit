@@ -2,7 +2,7 @@ import '../styles/editor.css';
 import L from 'leaflet';
 import type { LeafletMouseEvent } from 'leaflet';
 import { OsmApiClient, OsmConflictError, type OsmUser } from '../api/client';
-import { OAuth2 } from '../api/oauth';
+import { OAuth2, oauthErrorMessage } from '../api/oauth';
 import { resolveRedirectUri } from '../config';
 import { LiveData, MIN_LOAD_ZOOM, type LiveStatus } from './liveData';
 import { Graph } from '../core/graph';
@@ -208,8 +208,8 @@ function discardChanges(): void {
 }
 
 function openSignIn(): void {
-  showAuth(redirectUri, (endpoint) => {
-    oauth = new OAuth2(OAuth2.builtInClientId(endpoint), redirectUri, endpoint);
+  showAuth(redirectUri, (endpoint, remember) => {
+    oauth = new OAuth2(OAuth2.builtInClientId(endpoint), redirectUri, endpoint, remember);
     api = new OsmApiClient(oauth.config, () => oauth.accessToken);
     account = undefined;
     oauth.onChange(updateAuthUi);
@@ -778,7 +778,7 @@ void (async () => {
     const completed = await oauth.handleCallback();
     if (completed) message('Signed in with OpenStreetMap. Ready to map!');
   } catch (reason) {
-    showError('Sign-in failed', (reason as Error).message || String(reason));
+    showError('Sign-in failed', oauthErrorMessage(reason));
   }
   updateAuthUi();
   liveData.setEnabled(liveData.enabled);
