@@ -87,7 +87,7 @@ state.validate();
 
 const redirectUri = resolveRedirectUri(window.location.href);
 const initialEndpoint = OAuth2.savedEndpoint();
-const oauth = new OAuth2(OAuth2.builtInClientId(initialEndpoint), redirectUri, initialEndpoint);
+let oauth = new OAuth2(OAuth2.builtInClientId(initialEndpoint), redirectUri, initialEndpoint);
 let api = new OsmApiClient(oauth.config, () => oauth.accessToken);
 const imageryUsed = new Set<string>();
 let imageryBlacklist: RegExp[] = [];
@@ -208,7 +208,13 @@ function discardChanges(): void {
 }
 
 function openSignIn(): void {
-  showAuth(redirectUri, () => updateAuthUi());
+  showAuth(redirectUri, (endpoint) => {
+    oauth = new OAuth2(OAuth2.builtInClientId(endpoint), redirectUri, endpoint);
+    api = new OsmApiClient(oauth.config, () => oauth.accessToken);
+    account = undefined;
+    oauth.onChange(updateAuthUi);
+    updateAuthUi();
+  });
 }
 
 function updateAuthUi(): void {
