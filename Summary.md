@@ -681,8 +681,9 @@ guessing.
 
 > **Retired:** The optional local agent runtime was removed during the
 > maintainability refactor. The `tools/agents/` source tree, `.mcp.json`,
-> `opencode.json`, and `agents:*` npm scripts no longer exist. The notes below
-> are retained as project history only; do not use them as setup instructions.
+> `opencode.json`, and `agents:*` npm scripts no longer exist. The old setup
+> guide is preserved at `docs/retired-agent-network.md`; it is historical only
+> and must not be used as setup instructions.
 
 
 The user asked for a zero-cost network in which Claude, ChatGPT, llama.cpp and
