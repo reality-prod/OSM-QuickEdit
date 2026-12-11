@@ -189,6 +189,63 @@ export function duplicateElement(
   );
 }
 
+/** Square a four-corner way while preserving its orientation, winding and identity. */
+export function squareWay(graph: Graph, wayId: OsmId): boolean {
+  const way = graph.way(wayId);
+  if (!way) return false;
+  const closed = graph.isClosed(way);
+  const ids = closed ? way.nodes.slice(0, -1) : way.nodes;
+  if (ids.length !== 4 || new Set(ids).size !== 4) return false;
+  const nodes = ids.map((id) => graph.node(id));
+  if (nodes.some((node) => !node)) return false;
+  const validNodes = nodes as NonNullable<(typeof nodes)[number]>[];
+  const latitude = validNodes.reduce((sum, node) => sum + node.lat, 0) / validNodes.length;
+  const scaleX = Math.max(0.01, Math.cos((latitude * Math.PI) / 180));
+  const centerX = validNodes.reduce((sum, node) => sum + node.lon * scaleX, 0) / 4;
+  const centerY = latitude;
+  const points = validNodes.map((node) => ({ x: node.lon * scaleX - centerX, y: node.lat - centerY }));
+  const xx = points.reduce((sum, point) => sum + point.x * point.x, 0);
+  const yy = points.reduce((sum, point) => sum + point.y * point.y, 0);
+  const xy = points.reduce((sum, point) => sum + point.x * point.y, 0);
+  const angle = 0.5 * Math.atan2(2 * xy, xx - yy);
+  const cosine = Math.cos(angle);
+  const sine = Math.sin(angle);
+  const rotated = points.map((point) => ({
+    x: point.x * cosine + point.y * sine,
+    y: -point.x * sine + point.y * cosine,
+  }));
+  const minX = Math.min(...rotated.map((point) => point.x));
+  const maxX = Math.max(...rotated.map((point) => point.x));
+  const minY = Math.min(...rotated.map((point) => point.y));
+  const maxY = Math.max(...rotated.map((point) => point.y));
+  if (maxX - minX < 1e-9 || maxY - minY < 1e-9) return false;
+  const corners = [
+    { x: minX, y: minY },
+    { x: maxX, y: minY },
+    { x: maxX, y: maxY },
+    { x: minX, y: maxY },
+  ];
+  let best: { start: number; direction: number; score: number } | undefined;
+  for (let start = 0; start < 4; start++) {
+    for (const direction of [1, -1]) {
+      const score = rotated.reduce((sum, point, index) => {
+        const corner = corners[(start + direction * index + 8) % 4];
+        return sum + (point.x - corner.x) ** 2 + (point.y - corner.y) ** 2;
+      }, 0);
+      if (!best || score < best.score) best = { start, direction, score };
+    }
+  }
+  if (!best) return false;
+  validNodes.forEach((node, index) => {
+    const corner = corners[(best!.start + best!.direction * index + 8) % 4];
+    const x = corner.x * cosine - corner.y * sine + centerX;
+    const y = corner.x * sine + corner.y * cosine + centerY;
+    node.lon = x / scaleX;
+    node.lat = y;
+  });
+  return true;
+}
+
 export function isReferenced(graph: Graph, ref: ElementRef): boolean {
   return graph.parentWays(ref.id).length > 0 || graph.parentRelations(ref).length > 0;
 }

@@ -11,6 +11,7 @@ import {
   setTag,
   setTags,
   splitWay,
+  squareWay,
 } from '../src/core/operations';
 import { createNode, createWay } from '../src/core/types';
 
@@ -52,6 +53,22 @@ describe('editing operations', () => {
     expect(graph.has('way', 10)).toBe(false);
     expect(graph.way(split[0])!.tags).toEqual({ highway: 'residential' });
     expect(mergeWays(graph, split[0], split[1])).toBeDefined();
+  });
+
+  it('squares a four-corner area while keeping it closed', () => {
+    const graph = Graph.from([
+      createNode(1, 0, 0),
+      createNode(2, 0.0001, 0.001),
+      createNode(3, 0.0011, 0.0011),
+      createNode(4, 0.001, 0.0001),
+      createWay(10, [1, 2, 3, 4, 1], { building: 'house' }),
+    ]);
+    expect(squareWay(graph, 10)).toBe(true);
+    const way = graph.way(10)!;
+    expect(graph.isClosed(way)).toBe(true);
+    expect(way.tags.building).toBe('house');
+    const points = graph.wayNodes(way);
+    expect(points).toHaveLength(5);
   });
 
   it('duplicates elements and adds relation members', () => {

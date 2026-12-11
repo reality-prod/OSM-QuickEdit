@@ -33,6 +33,18 @@ semantic-ish pre-release versions (`0.2.0-alpha.1`).
 
 ## [Unreleased]
 
+### Added
+
+- Vendored all 352 SVG assets from iD's Font Awesome and iD sprite directories, with a matching root-filter-inverted dark-mode copy for each asset. Preset and editing-operation icons now resolve from the copied source files, and the schema refresh script updates both icon sets.
+- Added JOSM-style batch preset application and shared-tag editing for multi-selection, plus one-step bulk tag changes and common-tag removal.
+- Added a four-corner area squaring operation (Q), an explicit open-line/area conversion control, and geometry-aware preset application that closes a valid open way when an area preset is chosen.
+- Feature headers and change lists now use translated iD preset labels, including labels such as “Detached House”, instead of leaking raw tag values and generic OSM element types.
+
+### Changed
+
+- The feature picker now searches presets across point, line, area and relation geometry even when nothing is selected. A selected multi-object set filters presets to those compatible with the whole selection.
+- Sidebar selection editing now distinguishes single-feature details from multi-feature batch editing, and theme changes re-render the icon set so the correct light or inverted dark SVG is displayed.
+
 ### Fixed
 
 - GitHub Pages builds now fall back to the checked-in local OAuth configuration when Actions secrets are unset, instead of allowing empty workflow environment variables to shadow Vite's `.env` values.

@@ -1,12 +1,8 @@
 import type { Preset } from '../core/presets';
-import idSoccer from '../assets/icons/id/fas-futbol.svg?raw';
-import idRunning from '../assets/icons/id/fas-running.svg?raw';
-import idPool from '../assets/icons/id/fas-swimming-pool.svg?raw';
-import idSwimmer from '../assets/icons/id/fas-swimmer.svg?raw';
-import idTableTennis from '../assets/icons/id/fas-table-tennis.svg?raw';
-import idResidential from '../assets/icons/id/highway-residential.svg?raw';
-import idRelation from '../assets/icons/id/relation.svg?raw';
-import idOtherLine from '../assets/icons/id/other-line.svg?raw';
+
+const lightAssetUrls = import.meta.glob('../assets/icons/id/light/**/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const darkAssetUrls = import.meta.glob('../assets/icons/id/dark/**/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+
 
 /** Stroke icons (24px grid) used instead of emoji so every control shares one visual language. */
 const wrap = (body: string): string =>
@@ -60,30 +56,85 @@ export const icons = {
 
 export type IconName = keyof typeof icons;
 
-const schemaIconAssets: Record<string, string> = {
-  'maki-soccer': idSoccer,
-  'fas-futbol': idSoccer,
-  'maki-running': idRunning,
-  'maki-athletics': idRunning,
-  'maki-track': idRunning,
-  'fas-running': idRunning,
-  'maki-swimming': idPool,
-  'maki-swimming-pool': idPool,
-  'fas-swimming-pool': idPool,
-  'fas-swimmer': idSwimmer,
-  'maki-tennis': idTableTennis,
-  'maki-table-tennis': idTableTennis,
-  'fas-table-tennis': idTableTennis,
-  'iD-highway-residential': idResidential,
-  'iD-relation': idRelation,
-  'iD-other-line': idOtherLine,
+const iconAliases: Record<string, string[]> = {
+  'maki-soccer': ['fontawesome/fas-futbol.svg'],
+  'maki-running': ['fontawesome/fas-running.svg'],
+  'maki-athletics': ['fontawesome/fas-running.svg'],
+  'maki-track': ['fontawesome/fas-running.svg'],
+  'maki-swimming': ['fontawesome/fas-swimming-pool.svg'],
+  'maki-swimming-pool': ['fontawesome/fas-swimming-pool.svg'],
+  'maki-tennis': ['fontawesome/fas-table-tennis.svg'],
+  'maki-table-tennis': ['fontawesome/fas-table-tennis.svg'],
+  'maki-home': ['iD-sprite/graphics/graphic-buildings.svg'],
+  'maki-building': ['iD-sprite/graphics/graphic-buildings.svg'],
+  'maki-residential-community': ['iD-sprite/graphics/graphic-buildings.svg'],
+  'maki-school': ['fontawesome/fas-school.svg'],
+  'maki-hospital': ['fontawesome/fas-hospital-alt.svg'],
+  'maki-park': ['fontawesome/fas-seedling.svg'],
+  'maki-garden-centre': ['fontawesome/fas-seedling.svg'],
+  'maki-water': ['fontawesome/fas-water.svg'],
+  'maki-airport': ['fontawesome/fas-plane.svg'],
+  'maki-rail': ['fontawesome/fas-tram.svg'],
+  'maki-bus': ['fontawesome/fas-tram.svg'],
+  'maki-shop': ['fontawesome/fas-shopping-basket.svg'],
+  'maki-commercial': ['fontawesome/fas-store.svg'],
+  'maki-suitcase': ['fontawesome/fas-suitcase.svg'],
+  'maki-industry': ['fontawesome/fas-tools.svg'],
+  'maki-stadium': ['fontawesome/fas-trophy.svg'],
+  'maki-horse-riding': ['fontawesome/fas-horse.svg'],
+  'maki-warehouse': ['fontawesome/fas-warehouse.svg'],
+  'fas-futbol': ['fontawesome/fas-futbol.svg'],
+  'fas-running': ['fontawesome/fas-running.svg'],
+  'fas-swimming-pool': ['fontawesome/fas-swimming-pool.svg'],
+  'fas-swimmer': ['fontawesome/fas-swimmer.svg'],
+  'fas-table-tennis': ['fontawesome/fas-table-tennis.svg'],
+  'iD-highway-residential': ['iD-sprite/presets/highway-residential.svg'],
+  'iD-relation': ['iD-sprite/presets/relation.svg'],
+  'iD-other-line': ['iD-sprite/presets/other-line.svg'],
 };
 
-export function presetIcon(preset: Preset): string {
-  // Presets always render source SVGs copied from iD; unknown upstream icon packs
-  // fall back to iD's generic preset-line asset rather than hand-drawn substitutes.
-  return schemaIconAssets[preset.icon] ?? idOtherLine;
+function iconAssetPath(icon: string, category: string, geometry: Preset['geometry']): string {
+  const normalized = icon.trim();
+  const slug = normalized.replace(/^(?:maki|temaki|roentgen|pinhead|fas|far)-/, '');
+  const candidates = [
+    ...(iconAliases[normalized] ?? []),
+    `fontawesome/${normalized}.svg`,
+    `iD-sprite/presets/${normalized}.svg`,
+    `iD-sprite/icons/${normalized}.svg`,
+    `fontawesome/fas-${slug}.svg`,
+    `fontawesome/far-${slug}.svg`,
+    `iD-sprite/presets/${slug}.svg`,
+    `iD-sprite/icons/icon-${slug}.svg`,
+  ];
+  const found = candidates.find((candidate) => lightAssetUrls[`../assets/icons/id/light/${candidate}`]);
+  if (found) return found;
+
+  if (/building|residential|house|accommodation/i.test(`${normalized} ${category}`)) return 'iD-sprite/graphics/graphic-buildings.svg';
+  if (/highway|road|transport/i.test(`${normalized} ${category}`)) return 'iD-sprite/presets/highway-residential.svg';
+  if (/sport|leisure/i.test(category)) return 'fontawesome/fas-running.svg';
+  if (geometry.includes('relation')) return 'iD-sprite/presets/relation.svg';
+  if (geometry.includes('area')) return 'iD-sprite/icons/icon-area.svg';
+  if (geometry.includes('node')) return 'iD-sprite/icons/icon-point.svg';
+  return 'iD-sprite/presets/other-line.svg';
 }
+
+/** Resolve a copied iD SVG from the selected light/dark asset directory. */
+export function idIcon(relative: string, className = 'qe-id-icon'): string {
+  const dark = typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark';
+  const key = `../assets/icons/id/${dark ? 'dark' : 'light'}/${relative}`;
+  const fallback = `../assets/icons/id/${dark ? 'dark' : 'light'}/iD-sprite/icons/icon-area.svg`;
+  const src = (dark ? darkAssetUrls[key] : lightAssetUrls[key]) ??
+    (dark ? darkAssetUrls[fallback] : lightAssetUrls[fallback]);
+  return src ? `<img class="${className}" src="${src}" alt="" aria-hidden="true" />` : '';
+}
+
+/** Resolve a vendored iD SVG for a schema preset, with a semantic fallback. */
+export function presetIcon(preset: Preset): string {
+  return idIcon(iconAssetPath(preset.icon, preset.category, preset.geometry));
+}
+
+export const idIconCount = Object.keys(lightAssetUrls).length;
+export const idDarkIconCount = Object.keys(darkAssetUrls).length;
 
 export function geometryIcon(type: 'node' | 'way' | 'area' | 'relation'): string {
   return icons[type === 'node' ? 'point' : type === 'way' ? 'line' : type === 'area' ? 'area' : 'route'];
