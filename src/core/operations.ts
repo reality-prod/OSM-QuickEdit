@@ -395,12 +395,21 @@ export function addVertexToWay(graph: Graph, wayId: OsmId, index: number, lat: n
   return id;
 }
 
-/** Apply retained indices to an open way without dropping shared or relation-member nodes. */
+/** Apply retained indices to an open way without dropping tagged, shared or relation-member nodes. */
 export function simplifyWay(graph: Graph, wayId: OsmId, retainedIndices: number[]): boolean {
   const way = graph.way(wayId);
   if (!way || graph.isClosed(way) || way.nodes.length < 3) return false;
 
   const keep = new Set([0, way.nodes.length - 1, ...retainedIndices]);
+  const targetNodeIds = new Set(way.nodes);
+  const sharedNodeIds = new Set<OsmId>();
+  for (const candidate of graph.ofType('way')) {
+    if (candidate.id === wayId) continue;
+    for (const id of candidate.nodes) {
+      if (targetNodeIds.has(id)) sharedNodeIds.add(id);
+    }
+  }
+
   const directlyReferencedNodes = new Set(
     [...graph.ofType('relation')].flatMap((relation) =>
       relation.members
@@ -410,11 +419,8 @@ export function simplifyWay(graph: Graph, wayId: OsmId, retainedIndices: number[
   );
 
   way.nodes.forEach((id, index) => {
-    if (
-      Object.keys(graph.node(id)?.tags ?? {}).length > 0 ||
-      graph.parentWays(id).some((parent) => parent.id !== wayId) ||
-      directlyReferencedNodes.has(id)
-    ) {
+    const hasTags = Object.keys(graph.node(id)?.tags ?? {}).length > 0;
+    if (hasTags || sharedNodeIds.has(id) || directlyReferencedNodes.has(id)) {
       keep.add(index);
     }
   });
