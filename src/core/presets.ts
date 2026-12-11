@@ -203,8 +203,13 @@ export function matchPreset(element: OsmElement): Preset | undefined {
   let bestScore = 0;
   for (const preset of candidates) {
     const entries = Object.entries(preset.tags);
-    if (!entries.length || !entries.every(([key, value]) => value === '*' ? key in element.tags : element.tags[key] === value)) continue;
-    const score = entries.length;
+    const exactEntries = entries.filter(([, value]) => value !== '*');
+    const wildcardEntries = entries.filter(([, value]) => value === '*');
+    if (!entries.length ||
+      !exactEntries.every(([key, value]) => element.tags[key] === value) ||
+      !wildcardEntries.every(([key]) => key in element.tags)) continue;
+    // Exact schema tags carry more weight than a wildcard fallback.
+    const score = exactEntries.length * 2 + wildcardEntries.length;
     if (score > bestScore || (score === bestScore && preset.matchScore > (best?.matchScore ?? 0))) {
       best = preset;
       bestScore = score;

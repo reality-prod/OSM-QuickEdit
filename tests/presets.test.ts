@@ -24,10 +24,11 @@ describe('iD tagging schema adapter', () => {
   });
 
   it('matches wildcard schema presets without writing wildcard tag values', () => {
-    const element = createNode(-2, 0, 0, { shop: 'books' });
-    const preset = matchPreset(element);
-    expect(preset?.id).toBe('shop');
-    expect(applyPreset({}, preset!).shop).toBeUndefined();
+    const specific = matchPreset(createNode(-2, 0, 0, { shop: 'books' }));
+    expect(specific?.id).toBe('shop/books');
+    const fallback = matchPreset(createNode(-3, 0, 0, { shop: 'unlisted_value' }));
+    expect(fallback?.id).toBe('shop');
+    expect(applyPreset({}, fallback!).shop).toBeUndefined();
   });
 
   it('resolves copied iD SVG assets and retains field metadata', () => {
