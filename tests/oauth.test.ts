@@ -95,12 +95,12 @@ describe('OSM OAuth2 PKCE client', () => {
   });
 
   it('rejects a callback with a mismatched state without contacting the token endpoint', async () => {
-    sessionStorage.setItem('quickedit.oauth.transaction.expected-state', transaction());
-    callbackUrl('attacker-state');
+    sessionStorage.setItem('quickedit.oauth.transaction.expected-state', transaction({ state: 'wrong-state' }));
+    callbackUrl();
     const fetchMock = vi.fn();
     const oauth = new OAuth2('test-client', 'https://example.org/editor.html', 'production', true, fetchMock);
 
-    await expect(oauth.handleCallback()).rejects.toThrow(/session expired/i);
+    await expect(oauth.handleCallback()).rejects.toThrow(/state mismatch/i);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
