@@ -70,7 +70,7 @@ const schemaCategories = rawCategories as Record<string, SchemaCategory>;
 const translations = (rawTranslations as { en: SchemaTranslations }).en.presets;
 
 export const presetDefaults = rawDefaults as Record<string, string[]>;
-export const deprecatedTagMappings = rawDeprecated as Array<{ old: Tags; replace?: Tags }>;
+export const deprecatedTagMappings = rawDeprecated as unknown as Array<{ old: Tags; replace?: Tags }>;
 export const discardedTags = rawDiscarded as Record<string, boolean>;
 
 const categoryByPreset = new Map<string, string>();
