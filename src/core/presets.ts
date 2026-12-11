@@ -173,6 +173,108 @@ export const presets: Preset[] = [
       { key: 'to', label: 'To', type: 'text' },
     ],
   },
+
+  {
+    id: 'leisure/pitch/soccer',
+    label: 'Football pitch',
+    icon: 'football',
+    category: 'Sports',
+    geometry: ['area'],
+    tags: { leisure: 'pitch', sport: 'soccer' },
+    fields: [
+      { key: 'name', label: 'Name', type: 'text' },
+      { key: 'surface', label: 'Surface', type: 'combo', options: ['grass', 'artificial_turf', 'concrete', 'asphalt'] },
+      { key: 'lit', label: 'Lighting', type: 'select', options: ['yes', 'no'] },
+      { key: 'access', label: 'Access', type: 'select', options: ['yes', 'private', 'customers', 'members'] },
+    ],
+  },
+  {
+    id: 'leisure/pitch/basketball',
+    label: 'Basketball court',
+    icon: 'basketball',
+    category: 'Sports',
+    geometry: ['area'],
+    tags: { leisure: 'pitch', sport: 'basketball' },
+    fields: [
+      { key: 'name', label: 'Name', type: 'text' },
+      { key: 'surface', label: 'Surface', type: 'combo', options: ['asphalt', 'concrete', 'wood', 'rubber'] },
+      { key: 'lit', label: 'Lighting', type: 'select', options: ['yes', 'no'] },
+    ],
+  },
+  {
+    id: 'leisure/pitch/tennis',
+    label: 'Tennis court',
+    icon: 'tennis',
+    category: 'Sports',
+    geometry: ['area'],
+    tags: { leisure: 'pitch', sport: 'tennis' },
+    fields: [
+      { key: 'name', label: 'Name', type: 'text' },
+      { key: 'surface', label: 'Surface', type: 'combo', options: ['clay', 'grass', 'hardcourt', 'artificial_turf'] },
+      { key: 'lit', label: 'Lighting', type: 'select', options: ['yes', 'no'] },
+    ],
+  },
+  {
+    id: 'leisure/pitch/baseball',
+    label: 'Baseball field',
+    icon: 'baseball',
+    category: 'Sports',
+    geometry: ['area'],
+    tags: { leisure: 'pitch', sport: 'baseball' },
+    fields: [
+      { key: 'name', label: 'Name', type: 'text' },
+      { key: 'surface', label: 'Surface', type: 'combo', options: ['grass', 'dirt', 'artificial_turf'] },
+    ],
+  },
+  {
+    id: 'leisure/pitch/volleyball',
+    label: 'Volleyball court',
+    icon: 'volleyball',
+    category: 'Sports',
+    geometry: ['area'],
+    tags: { leisure: 'pitch', sport: 'volleyball' },
+    fields: [
+      { key: 'name', label: 'Name', type: 'text' },
+      { key: 'surface', label: 'Surface', type: 'combo', options: ['sand', 'wood', 'concrete', 'asphalt'] },
+    ],
+  },
+  {
+    id: 'leisure/pitch/badminton',
+    label: 'Badminton court',
+    icon: 'badminton',
+    category: 'Sports',
+    geometry: ['area'],
+    tags: { leisure: 'pitch', sport: 'badminton' },
+    fields: [
+      { key: 'name', label: 'Name', type: 'text' },
+      { key: 'surface', label: 'Surface', type: 'combo', options: ['wood', 'rubber', 'concrete'] },
+    ],
+  },
+  {
+    id: 'leisure/swimming_pool',
+    label: 'Swimming pool',
+    icon: 'swimming',
+    category: 'Sports',
+    geometry: ['node', 'area'],
+    tags: { leisure: 'swimming_pool' },
+    fields: [
+      { key: 'name', label: 'Name', type: 'text' },
+      { key: 'access', label: 'Access', type: 'select', options: ['yes', 'private', 'customers', 'members'] },
+      { key: 'covered', label: 'Covered', type: 'select', options: ['yes', 'no'] },
+    ],
+  },
+  {
+    id: 'leisure/track',
+    label: 'Athletics track',
+    icon: 'athletics',
+    category: 'Sports',
+    geometry: ['area'],
+    tags: { leisure: 'track', sport: 'athletics' },
+    fields: [
+      { key: 'name', label: 'Name', type: 'text' },
+      { key: 'surface', label: 'Surface', type: 'combo', options: ['asphalt', 'rubber', 'cinder', 'grass'] },
+    ],
+  },
 ];
 
 export function searchPresets(query: string): Preset[] {
