@@ -90,7 +90,7 @@ export function showHelp(): void {
   openModal({ title: 'Keyboard shortcuts', description: 'Work at map speed — inspired by iD and JOSM.', bodyHtml: body, actions: [{ label: 'Got it', kind: 'primary' }] });
 }
 
-export function showAuth(redirectUri: string, onSaved?: (endpoint: EndpointName) => void): void {
+export function showAuth(redirectUri: string, onSaved?: (endpoint: EndpointName, remember: boolean) => void): void {
   const endpoint = OAuth2.savedEndpoint();
   const configured = OAuth2.isConfigured(endpoint);
   const body = `<div class="hint-box">QuickEdit will open openstreetmap.org so you can approve access. It only asks to read your profile and modify map data. Your password is never shared with QuickEdit.</div>
@@ -104,8 +104,9 @@ export function showAuth(redirectUri: string, onSaved?: (endpoint: EndpointName)
     const endpointValue = card.querySelector<HTMLSelectElement>('#oauthEndpoint')!.value as EndpointName;
     const remember = card.querySelector<HTMLInputElement>('#oauthRemember')!.checked;
     OAuth2.saveEndpoint(endpointValue);
-    onSaved?.(endpointValue);
-    return endpointValue;
+    OAuth2.saveRemember(remember);
+    onSaved?.(endpointValue, remember);
+    return { endpoint: endpointValue, remember };
   };
 
   openModal({
