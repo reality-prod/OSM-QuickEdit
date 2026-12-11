@@ -1,15 +1,15 @@
 import L from 'leaflet';
 import type { EditorState } from '../core/state';
-import { addNode, addVertexToWay, deleteElement, insertNodeInWay, mergeNodes, mergeWays, moveNode, reverseWay, splitWay } from '../core/operations';
+import { addNode, addVertexToWay, deleteElement, insertNodeInWay, mergeNodes, mergeWays, moveNode, reverseWay, simplifyWay, splitWay, squareWay } from '../core/operations';
 import { type Bounds, type ElementRef, type OsmId, type OsmNode, type OsmWay, elementKey } from '../core/types';
 import { type Draft, type DraftPoint, canFinish, commitDraft, findContinuable, isDraftValid, isSameDraftPoint } from '../core/drawing';
 import { type Hit, type HitOptions, type Midpoint, type Pt, hitTest, midpointsOf } from '../core/hit';
 import { haversine } from '../core/geometry';
 import { findImagery, imageryUsedLabel, tileUrl, type ImagerySource } from '../imagery/sources';
-import { areaSquareMeters, lengthMeters } from '../wasm/bridge';
+import { areaSquareMeters, lengthMeters, simplifyPolyline } from '../wasm/bridge';
 import { buildLabels } from './labels';
 import { VERTEX_ZOOM, classifyWay, zoomScale } from './style';
-import { icons } from './icons';
+import { icons, idIcon } from './icons';
 import { type MenuItem, showContextMenu } from './contextmenu';
 import { toast } from './toast';
 
@@ -58,7 +58,7 @@ export interface DrawInfo {
 }
 
 export interface EditAction {
-  id: 'zoom' | 'continue' | 'split' | 'reverse' | 'merge' | 'copy' | 'delete';
+  id: 'zoom' | 'continue' | 'split' | 'reverse' | 'merge' | 'copy' | 'delete' | 'square' | 'simplify';
   label: string;
   icon: string;
   key?: string;
@@ -590,7 +590,7 @@ export class EditorMap {
         {
           id: 'copy-location',
           label: 'Copy coordinates',
-          icon: icons.copy,
+          icon: idIcon('iD-sprite/operations/operation-copy.svg'),
           run: () => this.copyText(`${lat.toFixed(6)}, ${lng.toFixed(6)}`, 'Coordinates copied.'),
         },
         { id: 'zoom-in', label: 'Zoom in here', icon: icons.plus, run: () => this.map.setZoomAround(event.latlng, this.map.getZoom() + 2) },
@@ -833,18 +833,35 @@ export class EditorMap {
     actions.push({ id: 'zoom', label: 'Zoom to selection', icon: icons.zoomTo, run: () => this.zoomToSelection() });
 
     if (single?.type === 'node' && findContinuable(this.state.graph, single.id)) {
-      actions.push({ id: 'continue', label: 'Continue this line', icon: icons.extend, run: () => void this.continueSelected() });
+      actions.push({ id: 'continue', label: 'Continue this line', icon: idIcon('iD-sprite/operations/operation-continue.svg'), run: () => void this.continueSelected() });
     }
-    if (this.splitTargets()) actions.push({ id: 'split', label: 'Split line here', icon: icons.split, key: 'X', run: () => void this.splitSelected() });
+    if (this.splitTargets()) actions.push({ id: 'split', label: 'Split line here', icon: idIcon('iD-sprite/operations/operation-split.svg'), key: 'X', run: () => void this.splitSelected() });
     if (refs.some((ref) => ref.type === 'way') && refs.every((ref) => ref.type === 'way')) {
-      actions.push({ id: 'reverse', label: 'Reverse direction', icon: icons.reverse, key: 'R', run: () => void this.reverseSelected() });
+      actions.push({ id: 'reverse', label: 'Reverse direction', icon: idIcon('iD-sprite/operations/operation-reverse.svg'), key: 'R', run: () => void this.reverseSelected() });
     }
-    if (this.mergeCandidates()) actions.push({ id: 'merge', label: 'Merge lines', icon: icons.merge, key: 'M', run: () => void this.mergeSelected() });
+    if (this.mergeCandidates()) actions.push({ id: 'merge', label: 'Merge lines', icon: idIcon('iD-sprite/operations/operation-merge.svg'), key: 'M', run: () => void this.mergeSelected() });
+    const simplifyTargets = refs.filter((ref) => {
+      if (ref.type !== 'way') return false;
+      const way = this.state.graph.way(ref.id);
+      return Boolean(way && !this.state.graph.isClosed(way) && way.nodes.length > 2);
+    });
+    if (simplifyTargets.length) actions.push({
+      id: 'simplify',
+      label: simplifyTargets.length > 1 ? `Simplify ${simplifyTargets.length} lines` : 'Simplify line',
+      icon: idIcon('iD-sprite/operations/operation-simplify.svg'),
+      run: () => this.simplifySelected(),
+    });
+    const squareTargets = refs.filter((ref) => {
+      if (ref.type !== 'way') return false;
+      const way = this.state.graph.way(ref.id);
+      return Boolean(way && this.state.graph.isClosed(way) && new Set(way.nodes.slice(0, -1)).size === 4);
+    });
+    if (squareTargets.length) actions.push({ id: 'square', label: squareTargets.length > 1 ? `Square ${squareTargets.length} building footprints` : 'Square corners', icon: idIcon('iD-sprite/operations/operation-orthogonalize.svg'), key: 'Q', run: () => this.squareSelected() });
     if (single?.type === 'node') {
       const node = this.state.graph.node(single.id);
       if (node) actions.push({ id: 'copy', label: 'Copy coordinates', icon: icons.copy, run: () => this.copyText(`${node.lat.toFixed(6)}, ${node.lon.toFixed(6)}`, 'Coordinates copied.') });
     }
-    actions.push({ id: 'delete', label: refs.length > 1 ? `Delete ${refs.length} features` : 'Delete', icon: icons.trash, key: '⌫', danger: true, run: () => this.deleteSelection() });
+    actions.push({ id: 'delete', label: refs.length > 1 ? `Delete ${refs.length} features` : 'Delete', icon: idIcon('iD-sprite/operations/operation-delete.svg'), key: '⌫', danger: true, run: () => this.deleteSelection() });
     return actions;
   }
 
@@ -887,6 +904,32 @@ export class EditorMap {
     });
     this.state.select([{ type: 'node', id: target.nodeId }]);
     this.callbacks.onMessage(count > 1 ? `Split ${count} lines at this vertex.` : 'Line split into two parts.');
+    return count > 0;
+  }
+
+  squareSelected(): boolean {
+    const refs = this.state.selectedRefs.filter((ref) => ref.type === 'way');
+    let count = 0;
+    this.state.perform('Square building corners', (graph) => {
+      for (const ref of refs) if (squareWay(graph, ref.id)) count++;
+    });
+    if (count) this.callbacks.onMessage(count === 1 ? 'Squared the area corners.' : `Squared ${count} area footprints.`);
+    return count > 0;
+  }
+
+  simplifySelected(toleranceMeters = 2): boolean {
+    const refs = this.state.selectedRefs.filter((ref) => ref.type === 'way');
+    let count = 0;
+    this.state.perform('Simplify line geometry', (graph) => {
+      for (const ref of refs) {
+        const way = graph.way(ref.id);
+        if (!way || graph.isClosed(way)) continue;
+        const points = way.nodes.map((id) => graph.node(id)).filter((node): node is OsmNode => Boolean(node));
+        if (points.length !== way.nodes.length) continue;
+        if (simplifyWay(graph, ref.id, simplifyPolyline(points, toleranceMeters))) count++;
+      }
+    });
+    this.callbacks.onMessage(count ? (count === 1 ? 'Simplified the line while keeping shared nodes.' : `Simplified ${count} lines while keeping shared nodes.`) : 'No vertices could be safely removed at this tolerance.');
     return count > 0;
   }
 

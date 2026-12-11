@@ -158,18 +158,24 @@ export class Sidebar {
     const ref = this.state.firstSelection;
     const header = element && ref ? this.elementHeaderHtml(element, ref) : '';
     let found = searchPresets(this.presetQuery);
-    if (element?.type === 'node') {
+    const selectedRefs = this.state.selectedRefs;
+    if (selectedRefs.length > 1) {
+      found = found.filter((preset) => selectedRefs.every((selectedRef) => {
+        const selectedElement = this.state.graph.get(selectedRef.type, selectedRef.id);
+        if (!selectedElement) return false;
+        const geometry = selectedElement.type === 'node' ? 'node' :
+          selectedElement.type === 'relation' ? 'relation' :
+          this.state.graph.isClosed(selectedElement) ? 'area' : 'way';
+        return preset.geometry.includes(geometry) ||
+          (selectedElement.type === 'way' && new Set(selectedElement.nodes).size >= 3 && preset.geometry.includes('area'));
+      }));
+    } else if (element?.type === 'node') {
       found = found.filter((preset) => preset.geometry.includes('node'));
     } else if (element?.type === 'way') {
       const closed = this.state.graph.isClosed(element);
-      found = found.filter((preset) =>
-        closed ? preset.geometry.includes('area') : preset.geometry.includes('way'),
-      );
+      found = found.filter((preset) => closed ? preset.geometry.includes('area') : preset.geometry.includes('way') || (new Set(element.nodes).size >= 3 && preset.geometry.includes('area')));
     } else if (element?.type === 'relation') {
       found = found.filter((preset) => preset.geometry.includes('relation'));
-    } else if (this.presetQuery) {
-      // With nothing selected, suggest presets that can start with a point.
-      found = found.filter((preset) => preset.geometry.includes('node'));
     }
 
     const totalFound = found.length;
@@ -217,11 +223,36 @@ export class Sidebar {
     const icon = preset ? presetIcon(preset) : geometryIcon(kind);
     const isVertex = element.type === 'node' && this.state.graph.parentWays(element.id).length > 0;
     const kindLabel = preset?.label ?? (kind === 'node' ? (isVertex ? 'Vertex' : 'Point') : kind === 'area' ? 'Area' : kind === 'way' ? 'Line' : 'Relation');
+    const title = element.tags.name?.trim() || preset?.label || displayName(element);
     const extra = this.state.selection.size > 1 ? ` · +${this.state.selection.size - 1} more selected` : '';
-    return `<div class="element-header"><span class="element-icon">${icon}</span><div class="element-text"><strong>${escapeHtml(Object.keys(element.tags).length ? displayName(element) : `Untagged ${kindLabel.toLowerCase()}`)}</strong><small>${escapeHtml(kindLabel)} · ${shortId(ref)}${element.id < 0 ? ' <span class="new-pill">New</span>' : ` · v${element.version}`}${extra}</small></div></div>`;
+    return `<div class="element-header"><span class="element-icon">${icon}</span><div class="element-text"><strong>${escapeHtml(Object.keys(element.tags).length ? title : `Untagged ${kindLabel.toLowerCase()}`)}</strong><small>${escapeHtml(kindLabel)} · ${shortId(ref)}${element.id < 0 ? ' <span class="new-pill">New</span>' : ` · v${element.version}`}${extra}</small></div>${preset ? '<button type="button" class="qe-btn ghost small element-select-similar" data-action="select-similar" title="Select every loaded feature with this type">Select similar</button>' : ''}</div>`;
+  }
+
+  private multiTagsHtml(refs: ElementRef[]): string {
+    const selected = refs.map((ref) => this.state.graph.get(ref.type, ref.id)).filter((item): item is OsmElement => Boolean(item));
+    if (selected.length < 2) return '';
+    const first = selected[0];
+    const common = Object.entries(first.tags).filter(([key, value]) => selected.every((element) => element.tags[key] === value));
+    const typeCounts = selected.reduce<Record<string, number>>((counts, element) => {
+      const kind = element.type === 'node' ? 'Points' : element.type === 'relation' ? 'Relations' : this.state.graph.isClosed(element) ? 'Areas' : 'Lines';
+      counts[kind] = (counts[kind] ?? 0) + 1;
+      return counts;
+    }, {});
+    const typeSummary = Object.entries(typeCounts).map(([kind, count]) => `${count} ${kind.toLowerCase()}`).join(' · ');
+    const rows = common.length
+      ? common.map(([key, value]) => `<div class="tag-row batch-common-tag"><input aria-label="Common tag key ${escapeHtml(key)}" value="${escapeHtml(key)}" readonly /><input aria-label="Common tag value ${escapeHtml(key)}" value="${escapeHtml(value)}" readonly /><button type="button" data-action="batch-remove-tag" data-key="${escapeHtml(key)}" title="Remove this tag from all selected features" aria-label="Remove ${escapeHtml(key)}">×</button></div>`).join('')
+      : '<div class="panel-empty">No tags are shared by every selected feature yet.</div>';
+    return `<div class="selection-summary"><span class="selection-summary-icon">${icons.grid}</span><div><strong>${selected.length} features selected</strong><small>${escapeHtml(typeSummary)}</small></div></div>
+      <div class="panel-section"><div class="panel-title">Tags shared by all selected features <span class="muted">${common.length}</span></div>${rows}</div>
+      <div class="panel-section"><div class="panel-title">Apply a tag to all ${selected.length} features</div>
+        <div class="batch-tag-editor"><input id="batchTagKey" placeholder="Tag key (e.g. access)" aria-label="Tag key" /><input id="batchTagValue" placeholder="Value (leave blank to remove)" aria-label="Tag value" /><button type="button" class="qe-btn" data-action="batch-add-tag">Apply to all</button></div>
+        <p class="muted batch-help">This changes every selected object in one undoable step. Existing tags that are not shared stay untouched.</p>
+      </div><div class="panel-section"><div class="panel-title">Selection actions</div>${this.actionsHtml()}</div>`;
   }
 
   private tagsHtml(): string {
+    const refs = this.state.selectedRefs;
+    if (refs.length > 1) return this.multiTagsHtml(refs);
     const element = this.selectionElement();
     if (!element || !this.state.firstSelection) {
       return `<div class="panel-empty"><strong>Nothing selected</strong>Click a point, line or area on the map to see and edit its tags.</div>`;
@@ -277,6 +308,9 @@ export class Sidebar {
       facts.push(`${complete}/${element.members.length} members present`);
     }
 
+    const geometryControls = element.type === 'way'
+      ? `<div class="geometry-control"><div><strong>${this.state.graph.isClosed(element) ? 'Area footprint' : 'Open line'}</strong><small>${this.state.graph.isClosed(element) ? 'This feature is a closed area.' : 'This feature is an open line.'}</small></div><button type="button" class="qe-btn secondary small" data-action="toggle-geometry">${this.state.graph.isClosed(element) ? 'Convert to line' : 'Close as area'}</button></div>`
+      : '';
     const members =
       element.type === 'relation'
         ? `<div class="panel-section"><div class="panel-title">Members <span class="muted">${element.members.length}</span></div>
@@ -294,8 +328,10 @@ export class Sidebar {
         : '';
 
     return `${this.elementHeaderHtml(element, ref)}${this.actionsHtml()}
+      <div class="feature-type-actions"><span>Feature type</span><button type="button" class="qe-btn ghost small" data-action="change-type">Change type…</button></div>
       <div class="hint-box" style="margin-bottom:14px">${facts.join(' · ')}</div>
       ${fields}
+      ${geometryControls}
       <div class="panel-section"><div class="panel-title">Tags <span class="seg" role="group" aria-label="Tag view"><button type="button" data-action="tag-view" data-view="list" class="${this.tagView === 'list' ? 'active' : ''}">${icons.list}List</button><button type="button" data-action="tag-view" data-view="text" class="${this.tagView === 'text' ? 'active' : ''}">${icons.text}Text</button></span></div>${rows}
         ${this.tagView === 'text' ? '' : `<div class="add-row">
           <input id="newTagKey" placeholder="key" aria-label="New tag key" />
@@ -346,7 +382,7 @@ export class Sidebar {
               .map(
                 (change, index) => `<div class="change-item" data-action="select-change" data-index="${index}" role="button" tabindex="0">
                   <span class="action-pill">${change.action}</span>
-                  <div><strong>${escapeHtml(displayName(change.element))}</strong><small>${shortId({ type: change.element.type, id: change.element.id })} · ${Object.keys(change.element.tags).length} tags</small></div>
+                  <div><strong>${escapeHtml(matchPreset(change.element)?.label ?? displayName(change.element))}</strong><small>${shortId({ type: change.element.type, id: change.element.id })} · ${Object.keys(change.element.tags).length} tags</small></div>
                 </div>`,
               )
               .join('')
@@ -386,7 +422,7 @@ export class Sidebar {
     </div>
     <div class="panel-section">
       <div class="panel-title">Map data & names</div>
-      <label class="toggle-row"><input type="checkbox" data-action="toggle-autoload" ${this.callbacks.getToggles().autoload ? 'checked' : ''} /><span>Load OSM data as I move the map<small>Downloads what is in view at zoom 16 and closer.</small></span></label>
+      <label class="toggle-row"><input type="checkbox" data-action="toggle-autoload" ${this.callbacks.getToggles().autoload ? 'checked' : ''} /><span>Load OSM data as I move the map<small>Downloads smaller map chunks as you zoom in to level 14 and closer.</small></span></label>
       <label class="toggle-row"><input type="checkbox" data-action="toggle-feature-labels" ${this.callbacks.getToggles().featureLabels ? 'checked' : ''} /><span>Show names of mapped features<small>Streets, buildings, places and points of interest.</small></span></label>
       <label class="toggle-row"><input type="checkbox" data-action="toggle-reference-labels" ${this.callbacks.getToggles().referenceLabels ? 'checked' : ''} /><span>Town &amp; street names on aerial imagery<small>Names-only overlay so you can tell where you are.</small></span></label>
     </div>
@@ -396,6 +432,50 @@ export class Sidebar {
       <div class="hint-box" style="margin-top:10px">Optional. QuickEdit never ships an API key. The key is stored only in this browser.</div>
     </div>
     <div class="panel-section"><div class="hint-box">Always attribute imagery in your changeset comment. See IMAGERY.md for provider terms.</div></div>`;
+  }
+
+  private addBatchTag(): void {
+    const keyInput = this.content.querySelector<HTMLInputElement>('#batchTagKey');
+    const valueInput = this.content.querySelector<HTMLInputElement>('#batchTagValue');
+    const key = keyInput?.value.trim() ?? '';
+    const value = valueInput?.value.trim() ?? '';
+    const refs = this.state.selectedRefs;
+    if (!key || refs.length < 2) {
+      this.callbacks.onMessage('Enter a tag key and select at least two features.');
+      return;
+    }
+    this.state.perform(`Set ${key} on ${refs.length} features`, (graph) => {
+      for (const ref of refs) setTag(graph, ref, key, value);
+    });
+    this.callbacks.onMessage(value ? `Set ${key}=${value} on ${refs.length} features.` : `Removed ${key} from ${refs.length} features.`);
+    this.render();
+  }
+
+  private removeBatchTag(key: string): void {
+    if (!key) return;
+    const refs = this.state.selectedRefs;
+    this.state.perform(`Remove ${key} from ${refs.length} features`, (graph) => {
+      for (const ref of refs) setTag(graph, ref, key, '');
+    });
+    this.callbacks.onMessage(`Removed ${key} from ${refs.length} selected features.`);
+  }
+
+  private toggleSelectedGeometry(): void {
+    const ref = this.state.firstSelection;
+    const element = this.selectionElement();
+    if (!ref || element?.type !== 'way') return;
+    const closed = this.state.graph.isClosed(element);
+    if (!closed && new Set(element.nodes).size < 3) {
+      this.callbacks.onMessage('An area needs at least three distinct vertices.');
+      return;
+    }
+    this.state.perform(closed ? 'Convert area to line' : 'Close way as area', (graph) => {
+      const way = graph.way(ref.id);
+      if (!way) return;
+      if (closed && way.nodes.length > 1 && way.nodes[0] === way.nodes.at(-1)) way.nodes.pop();
+      else if (!closed && way.nodes.length >= 3) way.nodes.push(way.nodes[0]);
+    });
+    this.callbacks.onMessage(closed ? 'Converted the area to an open line.' : 'Closed the way to create an area.');
   }
 
   private handleClick(event: MouseEvent): void {
@@ -417,6 +497,29 @@ export class Sidebar {
       case 'preset-more-fields':
         this.showMorePresetFields = !this.showMorePresetFields;
         this.render();
+        return;
+      case 'batch-add-tag':
+        this.addBatchTag();
+        return;
+      case 'batch-remove-tag':
+        this.removeBatchTag(target.dataset.key ?? '');
+        return;
+      case 'change-type':
+        this.setPanel('presets');
+        return;
+      case 'select-similar': {
+        const current = element ? matchPreset(element) : undefined;
+        if (!current) return;
+        const refs = [...this.state.graph.all()]
+          .filter((candidate) => matchPreset(candidate)?.id === current.id)
+          .map((candidate) => ({ type: candidate.type, id: candidate.id }));
+        this.state.select(refs);
+        this.setPanel('tags');
+        this.callbacks.onMessage(`Selected ${refs.length} loaded ${current.label.toLowerCase()} features.`);
+        return;
+      }
+      case 'toggle-geometry':
+        this.toggleSelectedGeometry();
         return;
       case 'preset': {
         this.showMorePresetFields = false;

@@ -35,7 +35,7 @@ export interface OAuthUser {
   changesets?: number;
 }
 
-type OSMAuthClient = InstanceType<typeof osmAuth> & { getAccessToken(): string };
+type OSMAuthClient = InstanceType<typeof osmAuth> & { getAccessToken(): string; bootstrapToken(authCode: string, callback: (error: Error | null) => void): void; };
 
 export class OAuth2 {
   private readonly auth: OSMAuthClient;
@@ -105,6 +105,9 @@ export class OAuth2 {
 
   /** Start the library-managed OAuth 2.0 / PKCE redirect flow. */
   async startLogin(): Promise<void> {
+    if (!globalThis.isSecureContext || !globalThis.crypto?.subtle) {
+      throw new Error('OpenStreetMap sign-in requires a secure browser context. Use the HTTPS site or http://127.0.0.1 for local development.');
+    }
     if (!this.clientId) {
       throw new Error('OpenStreetMap sign-in is not configured for this deployment. The site maintainer must register an OSM OAuth 2.0 application and configure its client ID.');
     }
@@ -127,10 +130,17 @@ export class OAuth2 {
       throw new Error(`OpenStreetMap authorization was denied: ${description}`);
     }
 
-    await this.authenticate();
-    url.searchParams.delete('code');
-    url.searchParams.delete('state');
-    window.history.replaceState({}, '', url.toString());
+    if (!code) return false;
+
+    await new Promise<void>((resolve, reject) => {
+      this.auth.bootstrapToken(code, (reason: Error | null) => {
+        url.searchParams.delete('code'); url.searchParams.delete('state');
+        url.searchParams.delete('error'); url.searchParams.delete('error_description');
+        window.history.replaceState({}, '', url.toString());
+        if (reason) { reject(reason); return; }
+        this.emit(); resolve();
+      });
+    });
     return true;
   }
 

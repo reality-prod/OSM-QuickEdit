@@ -42,8 +42,13 @@ QuickEdit is a browser application with a Rust computation core.
 5. **Explicit network boundary.** All OSM API interaction goes through one
    client with typed requests, retries and clear error types. No direct fetch
    calls in UI code.
-6. **No server of our own.** OAuth PKCE + direct API calls keep the project
-   cheap to host and privacy friendly.
+6. **No server of our own.** The deployed site is static. OAuth PKCE and OSM
+   API calls run in the browser; the current graph and server baseline are
+   autosaved locally, while undo/redo history remains in session memory. Only
+   an explicit upload sends a changeset to OpenStreetMap.
+7. **Storage is not a backend.** The current graph/baseline autosave uses browser `localStorage`; undo/redo
+   history is memory-only. `osm-auth` also stores its token and temporary PKCE
+   state in `localStorage`. This is client-side persistence, not a remote store.
 
 ## Key modules
 
@@ -55,14 +60,14 @@ QuickEdit is a browser application with a Rust computation core.
 | `src/core/operations.ts` | High-level editing actions |
 | `src/core/validation.ts` | Rule engine + built-in rules |
 | `src/core/presets.ts` | Presets, fields and tag suggestions |
-| `src/core/geometry.ts` | Distances, areas, bounds, projections |
+| `src/core/geometry.ts` | Distances, areas, bounds, vector algorithms and projections |
 | `src/core/xml.ts` | OSM XML parse/serialise |
 | `src/api/oauth.ts` | OAuth 2.0 PKCE state machine |
 | `src/api/client.ts` | OSM API v0.6 requests |
 | `src/imagery/sources.ts` | Imagery catalogue + attribution |
 | `src/ui/map.ts` | Leaflet map and SVG OSM overlay |
 | `src/ui/panels.ts` | Sidebar, tag editor, layers, validation, changes |
-| `crates/quickedit-core/` | Rust equivalents of geometry/diff/validation/XML, exported to wasm |
+| `crates/quickedit-core/` | Rust geometry, vector processing, diff/validation/XML, exported to wasm |
 
 ## Release stages and definition of done
 

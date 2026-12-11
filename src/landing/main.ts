@@ -16,5 +16,9 @@ nav?.querySelectorAll('a').forEach((link) => {
 });
 
 // Respect the system theme while allowing the editor's choice to carry over.
-const saved = localStorage.getItem('quickedit.theme');
-if (saved === 'dark' || saved === 'light') document.documentElement.dataset.theme = saved;
+try {
+  const saved = localStorage.getItem('quickedit.theme');
+  if (saved === 'dark' || saved === 'light') document.documentElement.dataset.theme = saved;
+} catch {
+  // The landing page remains usable when browser storage is disabled.
+}

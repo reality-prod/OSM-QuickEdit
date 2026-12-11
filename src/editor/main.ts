@@ -11,7 +11,7 @@ import { addRelationMember, setTag, setTags } from '../core/operations';
 import { type Preset, applyPreset } from '../core/presets';
 import { searchGraph } from '../core/search';
 import { countBySeverity } from '../core/validation';
-import { type ElementRef, displayName } from '../core/types';
+import { type ElementRef } from '../core/types';
 import { applyDiffResult, serializeOsmDocument } from '../core/xml';
 import { findImagery } from '../imagery/sources';
 import { initCore } from '../wasm/bridge';
@@ -87,7 +87,7 @@ state.validate();
 
 const redirectUri = resolveRedirectUri(window.location.href);
 const initialEndpoint = OAuth2.savedEndpoint();
-const oauth = new OAuth2(OAuth2.builtInClientId(initialEndpoint), redirectUri, initialEndpoint);
+let oauth = new OAuth2(OAuth2.builtInClientId(initialEndpoint), redirectUri, initialEndpoint);
 let api = new OsmApiClient(oauth.config, () => oauth.accessToken);
 const imageryUsed = new Set<string>();
 let imageryBlacklist: RegExp[] = [];
@@ -101,14 +101,26 @@ function geometryOf(ref: ElementRef): 'node' | 'way' | 'area' | 'relation' {
   return way && state.graph.isClosed(way) ? 'area' : 'way';
 }
 
+function canApplyPreset(ref: ElementRef, preset: Preset): boolean {
+  const element = state.graph.get(ref.type, ref.id);
+  if (!element) return false;
+  if (preset.geometry.includes(geometryOf(ref))) return true;
+  return element.type === 'way' && preset.geometry.includes('area') && new Set(element.nodes).size >= 3;
+}
+
 function applyPresetTo(ref: ElementRef, preset: Preset): void {
   const element = state.graph.get(ref.type, ref.id);
   if (!element) return;
   state.perform(`Apply ${preset.label}`, (graph) => {
-    setTags(graph, ref, applyPreset(element.tags, preset));
+    const target = graph.get(ref.type, ref.id);
+    if (!target) return;
+    setTags(graph, ref, applyPreset(target.tags, preset));
+    if (preset.geometry.includes('area') && target.type === 'way' && !graph.isClosed(target) && new Set(target.nodes).size >= 3) {
+      target.nodes.push(target.nodes[0]);
+    }
   });
   sidebar.setPanel('tags');
-  message(`Applied ${preset.label} to ${displayName(element)}.`);
+  message(`Applied ${preset.label}.`);
 }
 
 const map = new EditorMap(
@@ -196,7 +208,13 @@ function discardChanges(): void {
 }
 
 function openSignIn(): void {
-  showAuth(redirectUri, () => updateAuthUi());
+  showAuth(redirectUri, (endpoint) => {
+    oauth = new OAuth2(OAuth2.builtInClientId(endpoint), redirectUri, endpoint);
+    api = new OsmApiClient(oauth.config, () => oauth.accessToken);
+    account = undefined;
+    oauth.onChange(updateAuthUi);
+    updateAuthUi();
+  });
 }
 
 function updateAuthUi(): void {
@@ -282,6 +300,27 @@ async function uploadChanges(): Promise<void> {
 const sidebar = new Sidebar(state, {
   onMessage: message,
   onPreset: (preset) => {
+    const selected = state.selectedRefs;
+    if (selected.length > 1) {
+      const compatible = selected.filter((ref) => canApplyPreset(ref, preset));
+      if (compatible.length === 0) {
+        message('This preset does not match the selected feature geometries.');
+        return;
+      }
+      state.perform(`Apply ${preset.label} to ${compatible.length} features`, (graph) => {
+        for (const ref of compatible) {
+          const element = graph.get(ref.type, ref.id);
+          if (!element) continue;
+          setTags(graph, ref, applyPreset(element.tags, preset));
+          if (preset.geometry.includes('area') && element.type === 'way' && !graph.isClosed(element) && new Set(element.nodes).size >= 3) {
+            element.nodes.push(element.nodes[0]);
+          }
+        }
+      });
+      sidebar.setPanel('tags');
+      message(`Applied ${preset.label} to ${compatible.length} selected features.`);
+      return;
+    }
     const ref = state.firstSelection;
     if (ref && state.graph.has(ref.type, ref.id)) {
       applyPresetTo(ref, preset);
@@ -475,6 +514,7 @@ function toggleTheme(): void {
   const dark = document.documentElement.dataset.theme !== 'dark';
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   localStorage.setItem('quickedit.theme', dark ? 'dark' : 'light');
+  sidebar.render();
 }
 byId('themeBtn').addEventListener('click', toggleTheme);
 
@@ -701,6 +741,7 @@ document.addEventListener('keydown', (event) => {
     case 'x': map.splitSelected(); break;
     case 'r': map.reverseSelected(); break;
     case 'm': map.mergeSelected(); break;
+    case 'q': map.squareSelected(); break;
     case 's': void uploadChanges(); break;
     case 'f': event.preventDefault(); searchInput.focus(); searchInput.select(); break;
     case 't': sidebar.setPanel(state.selection.size ? 'tags' : 'presets'); break;

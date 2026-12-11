@@ -3,12 +3,33 @@ use crate::diff::Change;
 use crate::geometry;
 use crate::osm::Graph;
 use crate::validation;
+use crate::vector;
 use crate::xml;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 pub fn version() -> String {
     concat!(env!("CARGO_PKG_VERSION"), " (Rust + wasm-bindgen)").to_string()
+}
+
+#[wasm_bindgen(js_name = pointInPolygon)]
+pub fn point_in_polygon_json(point_json: &str, polygon_json: &str) -> Result<bool, JsValue> {
+    let point: (f64, f64) = serde_json::from_str(point_json)
+        .map_err(|error| JsValue::from_str(&format!("Invalid point: {error}")))?;
+    let polygon: Vec<(f64, f64)> = serde_json::from_str(polygon_json)
+        .map_err(|error| JsValue::from_str(&format!("Invalid polygon: {error}")))?;
+    Ok(vector::point_in_polygon(point, &polygon))
+}
+
+#[wasm_bindgen(js_name = simplifyPolylineIndices)]
+pub fn simplify_polyline_indices_json(
+    points_json: &str,
+    tolerance_m: f64,
+) -> Result<String, JsValue> {
+    let points: Vec<(f64, f64)> = serde_json::from_str(points_json)
+        .map_err(|error| JsValue::from_str(&format!("Invalid points: {error}")))?;
+    serde_json::to_string(&vector::simplify_polyline_indices(&points, tolerance_m))
+        .map_err(|error| JsValue::from_str(&error.to_string()))
 }
 
 #[wasm_bindgen(js_name = haversineMeters)]

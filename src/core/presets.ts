@@ -29,6 +29,7 @@ export interface Preset {
   moreFields: PresetField[];
   terms: string[];
   matchScore: number;
+  searchable: boolean;
 }
 interface SchemaPreset {
   icon?: string;
@@ -143,7 +144,7 @@ function normalizeGeometry(geometry: string[] = []): Preset['geometry'] {
 
 function normalizePreset(id: string, source: SchemaPreset): Preset | undefined {
   const translated = translations.presets[id];
-  if (!translated?.name || !source.tags || source.searchable === false || id.startsWith('@') || id.startsWith('category-')) return undefined;
+  if (!translated?.name || !source.tags || id.startsWith('@') || id.startsWith('category-')) return undefined;
   const geometry = normalizeGeometry(source.geometry);
   if (!geometry.length) return undefined;
 
@@ -158,6 +159,7 @@ function normalizePreset(id: string, source: SchemaPreset): Preset | undefined {
     geometry, tags: source.tags, fields, moreFields,
     terms: [...(translated.terms ?? []), ...(translated.aliases ?? [])],
     matchScore: source.matchScore ?? 0,
+    searchable: source.searchable !== false,
   };
 }
 
@@ -182,13 +184,13 @@ for (const preset of presets) {
 export function searchPresets(query: string): Preset[] {
   const q = query.trim().toLocaleLowerCase();
   if (!q) return presets;
-  return presets.filter((preset) =>
+  return presets.filter((preset) => preset.searchable && (
     preset.label.toLocaleLowerCase().includes(q) ||
     preset.id.toLocaleLowerCase().includes(q) ||
     preset.category.toLocaleLowerCase().includes(q) ||
     preset.terms.some((term) => term.toLocaleLowerCase().includes(q)) ||
-    Object.entries(preset.tags).some(([key, value]) => `${key}=${value}`.toLocaleLowerCase().includes(q)),
-  );
+    Object.entries(preset.tags).some(([key, value]) => `${key}=${value}`.toLocaleLowerCase().includes(q))
+  ));
 }
 
 /** Indexed exact-tag matching; the most specific candidate wins. */

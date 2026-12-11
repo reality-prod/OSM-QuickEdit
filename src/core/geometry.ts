@@ -89,3 +89,109 @@ export function formatArea(squareMetres: number): string {
     ? `${Math.round(squareMetres)} m²`
     : `${(squareMetres / 10_000).toFixed(2)} ha`;
 }
+
+/** Point-in-polygon test in WGS84 coordinates. Boundary points count as inside. */
+export function pointInPolygon(
+  point: { lat: number; lon: number },
+  ring: Array<{ lat: number; lon: number }>,
+): boolean {
+  if (ring.length < 3 || !Number.isFinite(point.lat) || !Number.isFinite(point.lon)) return false;
+
+  const meanLat = ring.reduce((sum, vertex) => sum + vertex.lat, 0) / ring.length;
+  const scale = Math.cos(toRad(meanLat)) * EARTH_RADIUS_M;
+  const origin = ring[0];
+  const project = (vertex: { lat: number; lon: number }) => ({
+    x: toRad(vertex.lon - origin.lon) * scale,
+    y: toRad(vertex.lat - origin.lat) * EARTH_RADIUS_M,
+  });
+  const projectedPoint = project(point);
+  const polygon = ring.map(project);
+  let inside = false;
+
+  for (let index = 0; index < polygon.length; index++) {
+    const a = polygon[index];
+    const b = polygon[(index + 1) % polygon.length];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared <= Number.EPSILON
+      ? 0
+      : Math.max(0, Math.min(1, (
+        (projectedPoint.x - a.x) * dx + (projectedPoint.y - a.y) * dy
+      ) / lengthSquared));
+
+    if (Math.hypot(
+      projectedPoint.x - a.x - t * dx,
+      projectedPoint.y - a.y - t * dy,
+    ) <= 1e-6) return true;
+
+    if ((a.y > projectedPoint.y) !== (b.y > projectedPoint.y)) {
+      const crossingX = ((b.x - a.x) * (projectedPoint.y - a.y)) / dy + a.x;
+      if (projectedPoint.x < crossingX) inside = !inside;
+    }
+  }
+
+  return inside;
+}
+
+/** Ramer-Douglas-Peucker simplification. Returns retained original point indices. */
+export function simplifyPolylineIndices(
+  points: Array<{ lat: number; lon: number }>,
+  toleranceMeters: number,
+): number[] {
+  const count = points.length;
+  if (count <= 2 || !Number.isFinite(toleranceMeters) || toleranceMeters <= 0) {
+    return points.map((_, index) => index);
+  }
+
+  const meanLat = points.reduce((sum, point) => sum + point.lat, 0) / count;
+  const scale = Math.cos(toRad(meanLat)) * EARTH_RADIUS_M;
+  const origin = points[0];
+  const projected = points.map((point) => ({
+    x: toRad(point.lon - origin.lon) * scale,
+    y: toRad(point.lat - origin.lat) * EARTH_RADIUS_M,
+  }));
+  const keep = new Array<boolean>(count).fill(false);
+  keep[0] = true;
+  keep[count - 1] = true;
+
+  const distanceSquared = (
+    point: { x: number; y: number },
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+  ): number => {
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const lengthSquared = dx * dx + dy * dy;
+    const t = lengthSquared <= Number.EPSILON
+      ? 0
+      : Math.max(0, Math.min(1, (
+        (point.x - start.x) * dx + (point.y - start.y) * dy
+      ) / lengthSquared));
+    return (point.x - start.x - t * dx) ** 2 + (point.y - start.y - t * dy) ** 2;
+  };
+
+  const stack: Array<[number, number]> = [[0, count - 1]];
+  const threshold = toleranceMeters * toleranceMeters;
+  while (stack.length) {
+    const [start, end] = stack.pop()!;
+    if (end <= start + 1) continue;
+
+    let farthest = 0;
+    let farthestIndex = -1;
+    for (let index = start + 1; index < end; index++) {
+      const distance = distanceSquared(projected[index], projected[start], projected[end]);
+      if (distance > farthest) {
+        farthest = distance;
+        farthestIndex = index;
+      }
+    }
+
+    if (farthest > threshold && farthestIndex >= 0) {
+      keep[farthestIndex] = true;
+      stack.push([start, farthestIndex], [farthestIndex, end]);
+    }
+  }
+
+  return keep.flatMap((retained, index) => retained ? [index] : []);
+}

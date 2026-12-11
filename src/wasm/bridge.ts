@@ -7,7 +7,7 @@
  */
 import { Graph } from '../core/graph';
 import { type Bounds, type Change, type OsmElement, type Tags } from '../core/types';
-import { haversine, pointsLength, polygonArea as tsPolygonArea } from '../core/geometry';
+import { haversine, pointsLength, polygonArea as tsPolygonArea, pointInPolygon as tsPointInPolygon, simplifyPolylineIndices as tsSimplifyPolylineIndices } from '../core/geometry';
 import {
   parseOsmXml as tsParseOsmXml,
   serializeChangesetTags as tsSerializeChangesetTags,
@@ -17,6 +17,8 @@ import { validateGraph } from '../core/validation';
 
 interface WasmModule {
   version(): string;
+  pointInPolygon(point:string,polygon:string):boolean;
+  simplifyPolylineIndices(points:string,toleranceMeters:number):string;
   haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number;
   wayLengthMeters(points: string): number;
   polygonAreaSquareMeters(points: string): number;
@@ -67,6 +69,41 @@ export function coreInitializationError(): string | undefined {
   return initializationError;
 }
 
+export function vectorPointInPolygon(
+  point: { lat: number; lon: number },
+  ring: Array<{ lat: number; lon: number }>,
+): boolean {
+  if (wasm) {
+    try {
+      return wasm.pointInPolygon(
+        JSON.stringify([point.lat, point.lon]),
+        JSON.stringify(ring.map((vertex) => [vertex.lat, vertex.lon])),
+      );
+    } catch {
+      // Fall back to the equivalent TypeScript implementation.
+    }
+  }
+  return tsPointInPolygon(point, ring);
+}
+
+export function simplifyPolyline(
+  points: Array<{ lat: number; lon: number }>,
+  toleranceMeters: number,
+): number[] {
+  if (wasm) {
+    try {
+      return JSON.parse(
+        wasm.simplifyPolylineIndices(
+          JSON.stringify(points.map((point) => [point.lat, point.lon])),
+          toleranceMeters,
+        ),
+      ) as number[];
+    } catch {
+      // Fall back to the equivalent TypeScript implementation.
+    }
+  }
+  return tsSimplifyPolylineIndices(points, toleranceMeters);
+}
 export function distanceMeters(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
   return wasm ? wasm.haversineMeters(a.lat, a.lon, b.lat, b.lon) : haversine(a, b);
 }

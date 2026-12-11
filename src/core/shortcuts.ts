@@ -19,6 +19,7 @@ export const shortcuts: Shortcut[] = [
   { id: 'split', keys: ['X'], label: 'Split line at vertex', group: 'Edit' },
   { id: 'reverse', keys: ['R'], label: 'Reverse line', group: 'Edit' },
   { id: 'merge', keys: ['M'], label: 'Merge two lines', group: 'Edit' },
+  { id: 'square', keys: ['Q'], label: 'Square a four-corner area', group: 'Edit' },
   { id: 'multi', keys: ['⇧ Click'], label: 'Add to selection', group: 'Edit' },
   { id: 'undo', keys: ['Z'], label: 'Undo', group: 'Edit' },
   { id: 'redo', keys: ['⇧Z'], label: 'Redo', group: 'Edit' },

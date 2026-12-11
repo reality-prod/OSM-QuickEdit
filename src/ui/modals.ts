@@ -90,7 +90,7 @@ export function showHelp(): void {
   openModal({ title: 'Keyboard shortcuts', description: 'Work at map speed — inspired by iD and JOSM.', bodyHtml: body, actions: [{ label: 'Got it', kind: 'primary' }] });
 }
 
-export function showAuth(redirectUri: string, onSaved?: () => void): void {
+export function showAuth(redirectUri: string, onSaved?: (endpoint: EndpointName) => void): void {
   const endpoint = OAuth2.savedEndpoint();
   const configured = OAuth2.isConfigured(endpoint);
   const body = `<div class="hint-box">QuickEdit will open openstreetmap.org so you can approve access. It only asks to read your profile and modify map data. Your password is never shared with QuickEdit.</div>
@@ -102,7 +102,7 @@ export function showAuth(redirectUri: string, onSaved?: () => void): void {
   const save = (card: HTMLElement): EndpointName => {
     const endpointValue = card.querySelector<HTMLSelectElement>('#oauthEndpoint')!.value as EndpointName;
     OAuth2.saveEndpoint(endpointValue);
-    onSaved?.();
+    onSaved?.(endpointValue);
     return endpointValue;
   };
 
@@ -128,6 +128,19 @@ export function showAuth(redirectUri: string, onSaved?: () => void): void {
         },
       },
     ],
+    onOpen: (card) => {
+      const selector = card.querySelector<HTMLSelectElement>('#oauthEndpoint')!;
+      const error = card.querySelector<HTMLElement>('#authError')!;
+      const updateConfiguration = (): void => {
+        const configuredForEndpoint = OAuth2.isConfigured(selector.value as EndpointName);
+        error.hidden = configuredForEndpoint;
+        error.textContent = configuredForEndpoint
+          ? ''
+          : 'This OSM server has no registered OAuth client ID in this deployment. Register a separate application for this server and configure its client ID.';
+      };
+      selector.addEventListener('change', updateConfiguration);
+      updateConfiguration();
+    },
   });
 }
 

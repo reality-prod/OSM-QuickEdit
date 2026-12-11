@@ -1,216 +1,61 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#7c3aed" />
-    <meta
-      name="description"
-      content="QuickEdit is a friendly, powerful open-source editor for OpenStreetMap — iD's warmth, Rapid's tooling and JOSM's depth in one violet interface."
-    />
-    <meta property="og:title" content="QuickEdit — map with care, map with joy" />
-    <meta property="og:description" content="A friendly, powerful open-source OpenStreetMap editor. Sign in with OSM and start mapping in seconds." />
-    <meta property="og:type" content="website" />
-    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
-    <title>QuickEdit — map with care, map with joy</title>
-  </head>
-  <body>
-    <header class="site-header">
-      <div class="wrap header-inner">
-        <a class="brand" href="#top" aria-label="QuickEdit home">
-          <img src="./assets/logo.svg" alt="QuickEdit" width="150" height="39" />
-        </a>
-        <nav class="site-nav" aria-label="Main navigation">
-          <a href="#features">Features</a>
-          <a href="#how">How it works</a>
-          <a href="#story">Why QuickEdit</a>
-          <a href="#open">Open source</a>
-          <a class="nav-cta" href="./editor.html">Open editor <span aria-hidden="true">→</span></a>
-        </nav>
-        <button class="nav-toggle qe-btn ghost icon" id="navToggle" aria-label="Toggle menu" aria-expanded="false">
-          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
-      </div>
-    </header>
-
-    <main id="top">
-      <section class="hero">
-        <div class="hero-glow" aria-hidden="true"></div>
-        <div class="wrap hero-inner">
-          <div class="hero-copy">
-            <span class="qe-chip">✨ Alpha · built in the open</span>
-            <h1>Map with care.<br /><em>Map with joy.</em></h1>
-            <p>
-              QuickEdit brings the friendliness of <strong>iD</strong>, the smart tooling of
-              <strong>Rapid</strong> and the depth of <strong>JOSM</strong> together in one calm,
-              violet workspace. Open the editor, sign in with your OpenStreetMap account in one
-              click, and the map data loads itself as you explore.
-            </p>
-            <div class="hero-actions">
-              <a class="qe-btn hero-cta" href="./editor.html">
-                Start mapping <span aria-hidden="true">→</span>
-              </a>
-              <a class="qe-btn secondary" href="#how">See how it works</a>
-            </div>
-            <div class="hero-facts">
-              <span>🗺️ Free &amp; global imagery</span>
-              <span>🏷️ Town &amp; street names</span>
-              <span>🦀 Rust + WebAssembly core</span>
-              <span>🔐 One-click OSM sign-in</span>
-            </div>
-          </div>
-
-          <div class="hero-preview" aria-label="Preview of the QuickEdit editor">
-            <div class="preview-window">
-              <div class="preview-titlebar">
-                <span class="dots"><i></i><i></i><i></i></span>
-                <span class="preview-title">QuickEdit — Map</span>
-                <span class="preview-live">● live data</span>
-              </div>
-              <div class="preview-body">
-                <aside class="preview-tools">
-                  <span class="tool active" title="Select">↖</span>
-                  <span class="tool" title="Add node">◉</span>
-                  <span class="tool" title="Draw line">╱</span>
-                  <span class="tool" title="Add area">▱</span>
-                  <span class="tool" title="Delete">⌫</span>
-                </aside>
-                <div class="preview-map">
-                  <div class="preview-grid"></div>
-                  <svg class="preview-ways" viewBox="0 0 520 340" preserveAspectRatio="none" aria-hidden="true">
-                    <path d="M20 250 C90 210 120 260 180 205 S300 160 350 100 S450 80 520 40" class="road major" />
-                    <path d="M60 40 L110 120 L180 205 L230 300" class="road" />
-                    <path d="M180 205 L300 160 L350 240 L450 220" class="road" />
-                    <path d="M300 160 L330 60 L410 40" class="road thin" />
-                    <rect x="360" y="240" width="90" height="60" rx="6" class="building" />
-                    <rect x="80" y="260" width="60" height="44" rx="6" class="building" />
-                    <g class="nodes">
-                      <circle cx="180" cy="205" r="6" /><circle cx="300" cy="160" r="6" />
-                      <circle cx="350" cy="100" r="6" /><circle cx="230" cy="300" r="6" />
-                    </g>
-                    <circle cx="180" cy="205" r="14" class="selected" />
-                  </svg>
-                  <div class="preview-tooltip"><strong>Café ☕</strong><span>amenity = cafe</span></div>
-                  <div class="preview-attribution">© OpenStreetMap contributors</div>
-                </div>
-                <aside class="preview-panel">
-                  <div class="panel-heading">Tags <span>4</span></div>
-                  <div class="field"><label>amenity</label><span>cafe</span></div>
-                  <div class="field"><label>name</label><span>Leaf &amp; Bean</span></div>
-                  <div class="field"><label>outdoor_seating</label><span>yes</span></div>
-                  <div class="panel-heading spaced">Validation <span class="ok">✓</span></div>
-                  <div class="validation-line">No issues here — nice work!</div>
-                  <button class="preview-save">Save changes</button>
-                </aside>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="wrap feature-strip" id="features" aria-label="Highlights">
-        <article><span class="feature-icon">📡</span><h3>Data loads itself</h3><p>Pan and zoom — QuickEdit pulls the OpenStreetMap data for your view automatically, and never mistakes it for your edits.</p></article>
-        <article><span class="feature-icon">🏷️</span><h3>Names on the map</h3><p>Town, street and place names sit on top of aerial imagery, so you always know where you are.</p></article>
-        <article><span class="feature-icon">🔐</span><h3>Sign in, no setup</h3><p>Approve access on openstreetmap.org and you are ready to upload. No keys to register, no passwords shared.</p></article>
-        <article><span class="feature-icon">🎯</span><h3>Gentle learning curve</h3><p>Friendly presets and plain-language tags from iD, so your first edit feels easy.</p></article>
-        <article><span class="feature-icon">⚡</span><h3>Fast, focused tools</h3><p>Rapid-style quality checks appear as you draw, with a clear review before anything is uploaded.</p></article>
-        <article><span class="feature-icon">🧰</span><h3>Real depth</h3><p>JOSM-inspired search, relations, undo you can trust and a Rust/WebAssembly core under the hood.</p></article>
-      </section>
-
-      <section class="story" id="story">
-        <div class="wrap story-inner">
-          <div class="story-intro">
-            <span class="qe-chip">The best of three worlds</span>
-            <h2>Three great editors.<br />One thoughtful workspace.</h2>
-            <p>
-              Instead of choosing between simple and powerful, QuickEdit is designed to grow
-              with you. Begin with a node, end with a fully validated changeset.
-            </p>
-          </div>
-          <div class="story-cards">
-            <div class="story-card id">
-              <div class="card-top"><span class="badge">iD</span><span class="card-icon">🌱</span></div>
-              <h3>Warm &amp; welcoming</h3>
-              <p>Clear presets, a guided tag editor, helpful hints and a UI that never shouts at you.</p>
-              <ul><li>Preset-driven tagging</li><li>Gentle validation messages</li><li>Clean, spacious layout</li></ul>
-            </div>
-            <div class="story-card rapid">
-              <div class="card-top"><span class="badge">Rapid</span><span class="card-icon">🚀</span></div>
-              <h3>Smart &amp; speedy</h3>
-              <p>Modern mapping patterns, QA-first checks and imagery that just works anywhere on Earth.</p>
-              <ul><li>Global free imagery</li><li>Quality checks in context</li><li>Keyboard-first tools</li></ul>
-            </div>
-            <div class="story-card josm">
-              <div class="card-top"><span class="badge">JOSM</span><span class="card-icon">🧭</span></div>
-              <h3>Deep &amp; capable</h3>
-              <p>Enterprise-grade editing: filters, relations, conflict handling and a serious data model.</p>
-              <ul><li>Search &amp; filters</li><li>Relations &amp; advanced tags</li><li>Undo/redo you can trust</li></ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="wrap workflow" id="how">
-        <div class="workflow-copy">
-          <span class="qe-chip">How it works</span>
-          <h2>From a fresh map to a finished changeset</h2>
-          <p>Every step is transparent. You stay in control of what leaves your browser.</p>
-          <a class="qe-btn" href="./editor.html">Try the editor <span aria-hidden="true">→</span></a>
-        </div>
-        <ol class="workflow-steps">
-          <li><span>1</span><div><strong>Explore</strong><p>Pan the map — OSM data and place names load as you go.</p></div></li>
-          <li><span>2</span><div><strong>Edit</strong><p>Add nodes, lines, areas and tags with instant validation.</p></div></li>
-          <li><span>3</span><div><strong>Review</strong><p>See a clear diff of every change before uploading.</p></div></li>
-          <li><span>4</span><div><strong>Share</strong><p>Sign in with OpenStreetMap and upload a commented changeset.</p></div></li>
-        </ol>
-      </section>
-
-      <section class="open" id="open">
-        <div class="wrap open-inner">
-          <div class="open-copy">
-            <span class="qe-chip">Free software, forever</span>
-            <h2>Yours to read, change and share.</h2>
-            <p>
-              QuickEdit is licensed under GPL-3.0-or-later. No telemetry, no proprietary
-              lock-in, no surprise paywall — just a map editor built by mappers.
-            </p>
-            <div class="open-actions">
-              <a class="qe-btn" href="https://github.com/reality-prod/OSM-QuickEdit" rel="noopener">View on GitHub</a>
-              <a class="qe-btn secondary" href="https://github.com/reality-prod/OSM-QuickEdit/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a>
-            </div>
-          </div>
-          <div class="open-status">
-            <div class="status-card">
-              <div class="status-row"><span class="status-dot"></span><strong>Alpha</strong><span class="status-now">you are here</span></div>
-              <div class="status-bar"><i></i></div>
-              <div class="status-labels"><span>Experimental</span><span>Alpha</span><span>Beta</span><span>1.0</span></div>
-              <p>Alpha means the editor works end to end: Rust core, API, OSM sign-in, editing and upload. Beta adds plugins, translations and accessibility work.</p>
-            </div>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <footer class="site-footer">
-      <div class="wrap footer-inner">
-        <div>
-          <img src="./assets/logo.svg" alt="QuickEdit" width="132" height="35" />
-          <p>Map with care. Map with joy.</p>
-        </div>
-        <nav aria-label="Footer navigation">
-          <a href="./editor.html">Editor</a>
-          <a href="https://github.com/reality-prod/OSM-QuickEdit/blob/main/README.md" rel="noopener">README</a>
-          <a href="https://github.com/reality-prod/OSM-QuickEdit/blob/main/CONTRIBUTING.md" rel="noopener">Contribute</a>
-          <a href="https://github.com/reality-prod/OSM-QuickEdit/blob/main/SECURITY.md" rel="noopener">Security</a>
-          <a href="https://github.com/reality-prod/OSM-QuickEdit/blob/main/PRIVACY.md" rel="noopener">Privacy</a>
-          <a href="https://github.com/reality-prod/OSM-QuickEdit/blob/main/IMAGERY.md" rel="noopener">Imagery</a>
-        </nav>
-        <p class="footer-note">
-          © OpenStreetMap contributors. QuickEdit is independent and not affiliated with OSMF, Meta, iD or JOSM.
-        </p>
-      </div>
-    </footer>
-
-    <script type="module" src="./src/landing/main.ts"></script>
-  </body>
-</html>
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="theme-color" content="#241b45"/>
+<meta name="description" content="QuickEdit is a local-first, open-source OpenStreetMap editor with friendly presets, precise geometry tools and a Rust/WebAssembly core."/>
+<meta property="og:title" content="QuickEdit | OpenStreetMap editing, made thoughtful"/>
+<meta property="og:description" content="A capable OpenStreetMap editor that runs in your browser. Your drafts stay on your device until you upload them."/>
+<meta property="og:type" content="website"/><link rel="icon" type="image/svg+xml" href="./assets/favicon.svg"/>
+<title>QuickEdit | OpenStreetMap editing, made thoughtful</title>
+</head>
+<body>
+<header class="site-header"><div class="wrap header-inner">
+<a class="brand" href="#top" aria-label="QuickEdit home"><img src="./assets/logo.svg" alt="QuickEdit" width="150" height="39"/></a>
+<nav class="site-nav" aria-label="Main navigation"><a href="#features">Features</a><a href="#workflow">Workflow</a><a href="#local-first">Privacy</a><a href="#open-source">Open source</a><a class="nav-cta" href="./editor.html">Launch editor <span aria-hidden="true">↗</span></a></nav>
+<button class="nav-toggle qe-btn ghost icon" id="navToggle" aria-label="Toggle menu" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+</div></header>
+<main id="top">
+<section class="hero"><div class="hero-orb hero-orb-one" aria-hidden="true"></div><div class="hero-orb hero-orb-two" aria-hidden="true"></div><div class="wrap hero-inner">
+<div class="hero-copy"><span class="eyebrow"><i></i> Open-source OpenStreetMap editor <b>ALPHA</b></span>
+<h1>Make every map edit <em>count.</em></h1>
+<p class="hero-lede">A focused, capable editor for the people who improve OpenStreetMap. Friendly presets when you need guidance. Precise tools when you need control.</p>
+<div class="hero-actions"><a class="qe-btn hero-cta" href="./editor.html">Open QuickEdit <span aria-hidden="true">↗</span></a><a class="qe-btn secondary" href="https://github.com/reality-prod/OSM-QuickEdit" rel="noopener noreferrer">Explore the source</a></div>
+<div class="hero-proof"><span><b>01</b> Local-first editing</span><span><b>02</b> Direct OSM uploads</span><span><b>03</b> Rust + WebAssembly</span></div></div>
+<div class="product-stage" aria-label="Illustration of the QuickEdit mapping workspace"><div class="stage-glow"></div><div class="editor-window">
+<div class="window-bar"><span class="window-dots"><i></i><i></i><i></i></span><span>QuickEdit <small>/ map workspace</small></span><span class="window-state"><i></i> LOCAL SESSION</span></div>
+<div class="workspace"><div class="workspace-tools"><span class="active">↖</span><span>⌖</span><span>⌁</span><span>⬡</span><span>⌫</span></div>
+<div class="workspace-map"><div class="map-grid"></div><svg viewBox="0 0 520 360" preserveAspectRatio="none" aria-hidden="true">
+<path class="water" d="M0 272 C90 238 120 278 190 230 S300 180 340 115 S450 65 520 30 L520 0 L0 0Z"/>
+<path class="street street-major" d="M-20 282 C85 230 145 274 218 212 S342 160 385 98 S475 75 550 30"/>
+<path class="street" d="M54 -20 L116 80 L190 230 L244 390M190 230 L316 204 L375 270 L520 252M316 204 L332 70 L420 -10"/>
+<path class="street street-small" d="M15 115 L115 80 L240 112 L332 70M244 390 L375 270 L450 360"/>
+<g class="blocks"><path d="M72 155l52-28 35 55-51 30z"/><path d="M225 42l72 18-18 66-71-18z"/><path d="M388 185l77-12 18 66-79 14z"/><path d="M58 285l61-23 28 53-63 25z"/></g>
+<g class="map-nodes"><circle cx="190" cy="230" r="6"/><circle cx="316" cy="204" r="6"/><circle cx="385" cy="98" r="6"/></g><path class="selection-ring" d="M190 230 L316 204 L375 270"/><circle class="selection-point" cx="316" cy="204" r="13"/></svg>
+<div class="map-label label-one">Riverside Park</div><div class="map-label label-two">Oak Street</div><div class="map-credit">© OpenStreetMap contributors</div></div>
+<aside class="workspace-inspector"><div class="inspector-head"><b>Feature</b><span>WAY · AREA</span></div><div class="feature-name"><i>⌂</i><div><b>Detached house</b><small>Building preset</small></div></div>
+<div class="tag-row"><span>building</span><b>house</b></div><div class="tag-row"><span>name</span><b>Maple House</b></div><div class="tag-row"><span>levels</span><b>2</b></div>
+<div class="inspector-check"><i>✓</i><span><b>Validation</b><small>No blocking issues</small></span></div><div class="inspector-footer"><span>3 local changes</span><b>Review →</b></div></aside></div>
+<div class="window-footer"><span><i></i> Draft saved in this browser</span><span>Undo · Redo · Search</span></div></div>
+<div class="floating-note"><span class="note-icon">⌘</span><span><b>Built for real editing</b><small>Nodes · ways · relations</small></span></div></div>
+</div></section>
+<section class="capability-band"><div class="wrap capability-inner"><span>DESIGNED AROUND THE WORK</span><b>iD-inspired presets</b><i></i><b>JOSM-style control</b><i></i><b>Rust-powered geometry</b><i></i><b>Review before upload</b></div></section>
+<section class="section wrap" id="features"><div class="section-heading"><span class="section-kicker">A capable toolkit</span><h2>Simple to start. Serious when it matters.</h2><p>QuickEdit brings the essentials of a modern OSM editing workflow into one coherent workspace.</p></div>
+<div class="feature-grid">
+<article class="feature-card"><span class="feature-symbol">⌖</span><h3>Draw with precision</h3><p>Create and reshape nodes, lines and areas. Continue, split, merge, reverse, simplify and square geometry without losing shared-node connections.</p><span class="feature-index">01 / GEOMETRY</span></article>
+<article class="feature-card"><span class="feature-symbol">⌂</span><h3>Tag with confidence</h3><p>Use iD's tagging schema for readable presets, searchable categories, fields and sensible defaults instead of memorizing raw tags.</p><span class="feature-index">02 / TAGGING</span></article>
+<article class="feature-card"><span class="feature-symbol">✓</span><h3>Review as you work</h3><p>Run validation, inspect changes, edit multiple features together and keep every local operation undoable.</p><span class="feature-index">03 / QUALITY</span></article>
+<article class="feature-card"><span class="feature-symbol">⌘</span><h3>Keep your momentum</h3><p>Use keyboard shortcuts, search, select-similar and batch editing for repetitive mapping work.</p><span class="feature-index">04 / WORKFLOW</span></article>
+<article class="feature-card"><span class="feature-symbol">◈</span><h3>Use the right engine</h3><p>A Rust core handles geometry, validation, diffs and OSM XML through WebAssembly, with TypeScript fallbacks.</p><span class="feature-index">05 / CORE</span></article>
+<article class="feature-card"><span class="feature-symbol">◎</span><h3>Map on your terms</h3><p>Choose imagery and reference layers, keep the map context visible and preserve your local session between visits.</p><span class="feature-index">06 / CONTEXT</span></article>
+</div></section>
+<section class="workflow-section" id="workflow"><div class="wrap workflow-layout"><div class="section-heading"><span class="section-kicker">A transparent workflow</span><h2>Your changes. Your call.</h2><p>QuickEdit separates downloaded map data from your edits, so you can work, inspect and decide what gets sent.</p><a class="qe-btn" href="./editor.html">Start editing <span aria-hidden="true">↗</span></a></div>
+<ol class="workflow-list"><li><span>01</span><div><b>Explore an area</b><p>Load OpenStreetMap data as you pan and zoom.</p></div></li><li><span>02</span><div><b>Edit locally</b><p>Change geometry and tags in an undoable working copy.</p></div></li><li><span>03</span><div><b>Validate and review</b><p>Inspect the exact create, modify and delete diff.</p></div></li><li><span>04</span><div><b>Upload to OpenStreetMap</b><p>Authenticate with OSM and explicitly submit a changeset.</p></div></li></ol></div></section>
+<section class="local-section" id="local-first"><div class="wrap local-layout"><div><span class="section-kicker">Private by design</span><h2>Your draft stays yours.</h2><p>QuickEdit is a static browser app. There is no QuickEdit account system, edit-sync backend or application server collecting your work.</p></div>
+<div class="privacy-points"><div><span>01</span><p><b>Stored on your device</b><small>Downloaded map data and the current draft are autosaved locally. Undo/redo history stays in the active browser session.</small></p></div><div><span>02</span><p><b>Nothing uploads silently</b><small>Your edits are sent directly to OpenStreetMap only after you choose Upload.</small></p></div><div><span>03</span><p><b>Open infrastructure</b><small>OSM API, map tiles and imagery are requested directly by your browser.</small></p></div></div></div></section>
+<section class="open-section" id="open-source"><div class="wrap open-layout"><div><span class="section-kicker">Built in the open</span><h2>Open source. Open map. Open to improvement.</h2><p>QuickEdit is GPL-3.0-or-later software. Read the code, report a bug, improve a tool or help shape the next release.</p><div class="open-actions"><a class="qe-btn" href="https://github.com/reality-prod/OSM-QuickEdit" rel="noopener noreferrer">View on GitHub ↗</a><a class="qe-btn secondary" href="https://github.com/reality-prod/OSM-QuickEdit/blob/main/CONTRIBUTING.md" rel="noopener noreferrer">Contributing guide</a></div></div>
+<div class="release-card"><div class="release-top"><span><i></i> CURRENT RELEASE STAGE</span><b>ALPHA</b></div><h3>Focused on reliability before beta.</h3><p>Authentication, live OSM round-trips, geometry quality, accessibility and large-area performance are active release gates.</p><a href="https://github.com/reality-prod/OSM-QuickEdit/blob/main/ROADMAP.md" rel="noopener noreferrer">Read the beta checklist ↗</a></div></div></section>
+</main>
+<footer class="site-footer"><div class="wrap footer-inner"><div><img src="./assets/logo.svg" alt="QuickEdit" width="132" height="35"/><p>Thoughtful tools for a better map.</p></div><nav aria-label="Footer navigation"><a href="./editor.html">Editor</a><a href="https://github.com/reality-prod/OSM-QuickEdit/blob/main/README.md">README</a><a href="https://github.com/reality-prod/OSM-QuickEdit/blob/main/PRIVACY.md">Privacy</a><a href="https://github.com/reality-prod/OSM-QuickEdit/blob/main/SECURITY.md">Security</a><a href="https://github.com/reality-prod/OSM-QuickEdit/blob/main/ROADMAP.md">Roadmap</a></nav><p class="footer-note">© OpenStreetMap contributors. QuickEdit is independent and is not affiliated with the OpenStreetMap Foundation.</p></div></footer>
+<script type="module" src="./src/landing/main.ts"></script>
+</body></html>

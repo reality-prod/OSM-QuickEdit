@@ -13,7 +13,7 @@ Goal: prove the merged architecture works and a person can make a reviewable edi
 - [x] Rust core with wasm32 target and wasm-bindgen exports
 - [x] Free global imagery catalogue with attribution
 - [x] Select/move/draw/delete tools, split/merge, tag editor and presets
-- [x] OAuth2 PKCE sign-in flow
+- [ ] OAuth2 PKCE sign-in verified end-to-end against the OSM development server
 - [x] Complete OSM API client: changeset create, element upload, close, conflict handling
 - [x] Search and validation panel wired into the map and sidebar
 - [x] Basic relation editing (add/remove members and roles)
@@ -27,19 +27,26 @@ Goal: prove the merged architecture works and a person can make a reviewable edi
 - [x] Rust processing finished: geometry, diff, XML and validation implemented and tested in Rust, exposed to the UI through wasm with a TypeScript fallback.
 - [x] API processing finished: download by bbox/element, changeset lifecycle, diff upload, conflict detection/retry and rate-limit handling covered by tests.
 - [ ] It can log in, edit, submit, pull and push changes: verified locally in a headless browser; a live round-trip against the OSM dev API with a real account is still required.
-- [x] It can use OAuth2 and sign into OpenStreetMap with both production and development endpoints, including token refresh and clean sign-out.
+- [ ] Production and development OAuth endpoints each use their own registered client ID; callback, denial, invalid-state and sign-out paths are covered by tests. Live sign-in remains an external smoke-test gate.
 - [x] It functions like a real editor: add tags, nodes, ways, relations, delete/undo/redo, validate, presets, layers and save locally.
 - [x] Core features of iD, Rapid and JOSM are present: friendly presets (iD), QA/validation workflow (Rapid), search filters with batch operations, shortcuts and relation editing (JOSM).
 - [x] Map data loads automatically for the visible area and place/street/feature names are drawn on the map.
-- [x] Sign-in needs no user setup (client ID built in at deploy time).
+- [x] Sign-in needs no user setup (public client ID is supplied by the deployment).
 
 ## 2. Beta
 
+Beta is a reliability milestone, not a feature-count milestone. Every gate below must be green:
+
+- [ ] OAuth callback and token lifecycle verified in production and dev environments with separate registered apps; add browser-level regression tests.
+- [ ] Complete a real dev-server workflow: download → edit → validate → review → upload → verify changeset → reload.
+- [ ] Client-only persistence is documented and tested: drafts and the server baseline stay in browser storage; undo/redo history is explicitly session-only. No QuickEdit backend or edit-sync endpoint exists.
+- [ ] Move large map snapshots from localStorage to IndexedDB, with versioned migration, quota handling and recovery tests for dense extracts.
+- [ ] Rust vector-processing module (point-in-polygon and polyline simplification) is used by an editing tool, with matching fixtures covered by both TypeScript and Rust unit tests.
 - [ ] GeoJSON import/export (OSM XML import/export and local autosave/restore are already in place).
-- [ ] Plugin API (inspired by JOSM) and preset/imagery extensibility.
-- [ ] Accessibility audit (WCAG 2.2 AA), translations, docs and tutorials.
-- [ ] Real-world field testing, telemetry-free crash reporting via user opt-in logs.
-- [ ] Performance work for cities with >100k objects.
+- [ ] Accessibility audit (WCAG 2.2 AA), keyboard-only editing pass, translations, docs and tutorials.
+- [ ] Performance and memory testing for large extracts and dense urban areas; cancellation and bounded loading under pan/zoom.
+- [ ] Security review of OAuth storage, XML parsing, external imagery and dependency updates.
+- [ ] Responsive homepage accurately describes shipped functionality and release status.
 
 ## 3. Final / 1.0
 
