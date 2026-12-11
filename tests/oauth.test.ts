@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { OAuth2, endpoints } from '../src/api/oauth';
+import { OAuth2, endpoints, oauthErrorMessage } from '../src/api/oauth';
 
 describe('OSM OAuth2 wrapper', () => {
   beforeEach(() => {
@@ -40,6 +40,13 @@ describe('OSM OAuth2 wrapper', () => {
     await expect(oauth.handleCallback()).resolves.toBe(true);
     expect(bootstrapToken).toHaveBeenCalledWith('one-time-code', expect.any(Function));
     expect(window.location.search).toBe('');
+  });
+
+  it('turns XMLHttpRequest failures into actionable sign-in diagnostics', () => {
+    expect(oauthErrorMessage({ status: 400, statusText: 'Bad Request', responseText: '{"error":"invalid_grant"}' }))
+      .toContain('OpenStreetMap sign-in failed (400 Bad Request). invalid_grant');
+    expect(oauthErrorMessage({ status: 0, statusText: '', responseText: '' }))
+      .toContain('Could not reach the OpenStreetMap token service');
   });
 
   it('exposes the library-managed access token', () => {
