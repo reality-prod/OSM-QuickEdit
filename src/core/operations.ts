@@ -399,7 +399,7 @@ export function addVertexToWay(graph: Graph, wayId: OsmId, index: number, lat: n
 export function simplifyWay(graph:Graph,wayId:OsmId,retainedIndices:number[]):boolean{
  const way=graph.way(wayId);if(!way||graph.isClosed(way)||way.nodes.length<3)return false;
  const keep=new Set([0,way.nodes.length-1,...retainedIndices]);
- way.nodes.forEach((id,index)=>{if(graph.parentWays(id).some(parent=>parent.id!==wayId)||graph.parentRelations({type:'node',id}).length>0)keep.add(index);});
+ way.nodes.forEach((id,index)=>{if (graph.parentWays(id).some((parent) => parent.id !== wayId) || [...graph.ofType('relation')].some((relation) => relation.members.some((member) => member.type === 'node' && member.ref === id))) keep.add(index);});
  const next=[...keep].filter(i=>Number.isInteger(i)&&i>=0&&i<way.nodes.length).sort((a,b)=>a-b).map(i=>way.nodes[i]);
  if(next.length<2||next.length>=way.nodes.length)return false;way.nodes=next;return true;
 }
