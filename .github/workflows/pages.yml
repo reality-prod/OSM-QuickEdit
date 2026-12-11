@@ -57,7 +57,7 @@ jobs:
           export VITE_OSM_CLIENT_ID VITE_OSM_DEV_CLIENT_ID VITE_OAUTH_REDIRECT_URI
           npm run build
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
