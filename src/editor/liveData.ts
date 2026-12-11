@@ -2,9 +2,9 @@ import type { Graph } from '../core/graph';
 import type { Bounds } from '../core/types';
 
 /** Below this zoom the OSM map API would return far too much data. */
-export const MIN_LOAD_ZOOM = 16;
+export const MIN_LOAD_ZOOM = 14;
 const MAX_REMEMBERED_AREAS = 60;
-const MAX_SPLIT_DEPTH = 2;
+const MAX_SPLIT_DEPTH = 4;
 const RETRY_AFTER_ERROR_MS = 15_000;
 
 export type LiveStatus =
