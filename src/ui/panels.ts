@@ -223,7 +223,7 @@ export class Sidebar {
     const entries = Object.entries(element.tags);
     const preset = matchPreset(element);
     const fields = preset
-      ? `<div class="panel-section"><div class="panel-title">${preset.icon} ${escapeHtml(preset.label)} <span class="muted">details</span></div>${preset.fields
+      ? `<div class="panel-section"><div class="panel-title">${presetIcon(preset)} ${escapeHtml(preset.label)} <span class="muted">details</span></div>${preset.fields
           .map(
             (field) => `<div class="field-group"><label for="field-${escapeHtml(field.key)}">${escapeHtml(field.label)}</label>${
               field.type === 'select' || field.type === 'checkbox'

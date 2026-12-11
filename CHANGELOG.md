@@ -41,8 +41,14 @@ semantic-ish pre-release versions (`0.2.0-alpha.1`).
 
 ### Added
 
-- Dedicated SVG sports icons for football, basketball, tennis, baseball, volleyball, swimming, athletics and badminton, with mappings for common sports preset IDs.
+- Vendored the iD Tagging Schema snapshot (presets, fields, categories, defaults, deprecated and discarded tags), normalized through a typed preset adapter.
+- Standalone SVG assets sourced directly from iD, with schema-icon resolution for presets.
 - A documented-shape `.env.example` template for local OAuth configuration.
+
+### Changed
+
+- Presets are now schema-driven instead of a hand-maintained TypeScript array. Adding or updating a preset is a data change, not a UI-code change.
+- Removed the optional local AI-agent/MCP server and its launch configuration. Rust, editor functionality and project documentation remain intact.
 
 
 - Initial experimental scaffold: landing page, editor shell, Violet design system and logo.

@@ -25,10 +25,7 @@
     "clean": "node scripts/clean.mjs",
     "clean:all": "node scripts/clean.mjs --all",
     "clean:dist": "node scripts/clean.mjs --dist-only",
-    "verify": "npm run typecheck && npm run test && npm run test:rust && npm run build",
-    "agents:setup": "python3 -m venv tools/agents/.venv && tools/agents/.venv/bin/pip install -r tools/agents/requirements.txt",
-    "agents:up": "tools/agents/.venv/bin/python tools/agents/launch.py",
-    "agents:test": "tools/agents/.venv/bin/python -m unittest discover -s tools/agents/tests -v"
+    "verify": "npm run typecheck && npm run test && npm run test:rust && npm run build"
   },
   "dependencies": {
     "leaflet": "^1.9.4",

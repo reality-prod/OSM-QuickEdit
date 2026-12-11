@@ -1,0 +1,26 @@
+{
+  "source": "https://github.com/openstreetmap/id-tagging-schema",
+  "ref": "main",
+  "version": "7.5.0-dev",
+  "license": "ISC",
+  "dataFiles": [
+    "presets.min.json",
+    "fields.min.json",
+    "preset_categories.min.json",
+    "preset_defaults.min.json",
+    "deprecated.min.json",
+    "discarded.min.json"
+  ],
+  "iconsSource": "https://github.com/openstreetmap/iD",
+  "iconsRef": "develop",
+  "iconFiles": [
+    "svg/fontawesome/fas-futbol.svg",
+    "svg/fontawesome/fas-running.svg",
+    "svg/fontawesome/fas-swimming-pool.svg",
+    "svg/fontawesome/fas-swimmer.svg",
+    "svg/fontawesome/fas-table-tennis.svg",
+    "svg/iD-sprite/presets/highway-residential.svg",
+    "svg/iD-sprite/presets/relation.svg",
+    "svg/iD-sprite/presets/other-line.svg"
+  ]
+}

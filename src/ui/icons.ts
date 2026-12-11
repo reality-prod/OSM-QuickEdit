@@ -1,4 +1,12 @@
 import type { Preset } from '../core/presets';
+import idSoccer from '../assets/icons/id/fas-futbol.svg?raw';
+import idRunning from '../assets/icons/id/fas-running.svg?raw';
+import idPool from '../assets/icons/id/fas-swimming-pool.svg?raw';
+import idSwimmer from '../assets/icons/id/fas-swimmer.svg?raw';
+import idTableTennis from '../assets/icons/id/fas-table-tennis.svg?raw';
+import idResidential from '../assets/icons/id/highway-residential.svg?raw';
+import idRelation from '../assets/icons/id/relation.svg?raw';
+import idOtherLine from '../assets/icons/id/other-line.svg?raw';
 
 /** Stroke icons (24px grid) used instead of emoji so every control shares one visual language. */
 const wrap = (body: string): string =>
@@ -96,8 +104,17 @@ const categoryIcons: Record<string, IconName> = {
   Sports: 'football',
 };
 
+const schemaIconAssets: Record<string, string> = {
+  'maki-soccer': idSoccer, 'fas-futbol': idSoccer,
+  'fas-running': idRunning, 'maki-running': idRunning,
+  'maki-swimming': idPool, 'maki-swimming-pool': idPool,
+  'fas-swimming-pool': idPool, 'fas-swimmer': idSwimmer,
+  'maki-table-tennis': idTableTennis, 'fas-table-tennis': idTableTennis,
+  'iD-highway-residential': idResidential, 'iD-relation': idRelation, 'iD-other-line': idOtherLine,
+};
+
 export function presetIcon(preset: Preset): string {
-  return icons[presetIcons[preset.id] ?? categoryIcons[preset.category] ?? 'point'];
+  return schemaIconAssets[preset.icon] ?? icons[presetIcons[preset.id] ?? categoryIcons[preset.category] ?? 'point'];
 }
 
 export function geometryIcon(type: 'node' | 'way' | 'area' | 'relation'): string {
