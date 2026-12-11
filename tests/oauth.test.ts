@@ -53,7 +53,7 @@ describe('OSM OAuth2 PKCE client', () => {
   it('exchanges the callback code using the saved PKCE verifier and stores the token', async () => {
     sessionStorage.setItem('quickedit.oauth.transaction.expected-state', transaction());
     callbackUrl();
-    const fetchMock = vi.fn().mockResolvedValue({
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => ({ access_token: 'issued-token', token_type: 'Bearer' }),
@@ -66,7 +66,7 @@ describe('OSM OAuth2 PKCE client', () => {
       method: 'POST',
       headers: expect.objectContaining({ 'Content-Type': 'application/x-www-form-urlencoded' }),
     }));
-    const body = new URLSearchParams(fetchMock.mock.calls[0][1].body as string);
+    const body = new URLSearchParams(fetchMock.mock.calls[0][1]?.body as string);
     expect(body.get('grant_type')).toBe('authorization_code');
     expect(body.get('code')).toBe('one-time-code');
     expect(body.get('client_id')).toBe('test-client');
@@ -80,7 +80,7 @@ describe('OSM OAuth2 PKCE client', () => {
   it('keeps a non-remembered token in session storage only', async () => {
     sessionStorage.setItem('quickedit.oauth.transaction.expected-state', transaction({ remember: false }));
     callbackUrl();
-    const fetchMock = vi.fn().mockResolvedValue({
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => ({ access_token: 'temporary-token' }),
@@ -97,7 +97,7 @@ describe('OSM OAuth2 PKCE client', () => {
   it('rejects a callback with a mismatched state without contacting the token endpoint', async () => {
     sessionStorage.setItem('quickedit.oauth.transaction.expected-state', transaction({ state: 'wrong-state' }));
     callbackUrl();
-    const fetchMock = vi.fn();
+    const fetchMock = vi.fn<typeof fetch>();
     const oauth = new OAuth2('test-client', 'https://example.org/editor.html', 'production', true, fetchMock);
 
     await expect(oauth.handleCallback()).rejects.toThrow(/state mismatch/i);
@@ -121,7 +121,7 @@ describe('OSM OAuth2 PKCE client', () => {
   it('surfaces token endpoint errors with their OAuth description', async () => {
     sessionStorage.setItem('quickedit.oauth.transaction.expected-state', transaction());
     callbackUrl();
-    const fetchMock = vi.fn().mockResolvedValue({
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue({
       ok: false,
       status: 400,
       statusText: 'Bad Request',
