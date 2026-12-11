@@ -1,3 +1,10 @@
+# Archived: local A2A/MCP agent network
+
+> **Retired.** This subsystem has been removed from QuickEdit. The setup commands,
+> server paths and client configuration described below are historical and no
+> longer work. This archive is kept so the project's design decisions and
+> safety boundaries are not lost. It is not part of the editor runtime.
+
 # QuickEdit agent network — A2A + MCP, no paid models required
 
 This directory turns QuickEdit's `Summary.md` knowledge base into a shared,

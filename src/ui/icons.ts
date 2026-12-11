@@ -1,4 +1,12 @@
 import type { Preset } from '../core/presets';
+import idSoccer from '../assets/icons/id/fas-futbol.svg?raw';
+import idRunning from '../assets/icons/id/fas-running.svg?raw';
+import idPool from '../assets/icons/id/fas-swimming-pool.svg?raw';
+import idSwimmer from '../assets/icons/id/fas-swimmer.svg?raw';
+import idTableTennis from '../assets/icons/id/fas-table-tennis.svg?raw';
+import idResidential from '../assets/icons/id/highway-residential.svg?raw';
+import idRelation from '../assets/icons/id/relation.svg?raw';
+import idOtherLine from '../assets/icons/id/other-line.svg?raw';
 
 /** Stroke icons (24px grid) used instead of emoji so every control shares one visual language. */
 const wrap = (body: string): string =>
@@ -52,34 +60,29 @@ export const icons = {
 
 export type IconName = keyof typeof icons;
 
-const presetIcons: Record<string, IconName> = {
-  'highway/residential': 'road',
-  'highway/footway': 'path',
-  building: 'building',
-  'amenity/cafe': 'cafe',
-  'amenity/restaurant': 'restaurant',
-  'amenity/bench': 'bench',
-  'amenity/drinking_water': 'water',
-  'natural/tree': 'tree',
-  'leisure/park': 'park',
-  shop: 'shop',
-  'place/city': 'place',
-  'route/route': 'route',
-};
-
-const categoryIcons: Record<string, IconName> = {
-  Roads: 'road',
-  Buildings: 'building',
-  'Food & drink': 'restaurant',
-  Amenities: 'bench',
-  Nature: 'tree',
-  Shops: 'shop',
-  Places: 'place',
-  Relations: 'route',
+const schemaIconAssets: Record<string, string> = {
+  'maki-soccer': idSoccer,
+  'fas-futbol': idSoccer,
+  'maki-running': idRunning,
+  'maki-athletics': idRunning,
+  'maki-track': idRunning,
+  'fas-running': idRunning,
+  'maki-swimming': idPool,
+  'maki-swimming-pool': idPool,
+  'fas-swimming-pool': idPool,
+  'fas-swimmer': idSwimmer,
+  'maki-tennis': idTableTennis,
+  'maki-table-tennis': idTableTennis,
+  'fas-table-tennis': idTableTennis,
+  'iD-highway-residential': idResidential,
+  'iD-relation': idRelation,
+  'iD-other-line': idOtherLine,
 };
 
 export function presetIcon(preset: Preset): string {
-  return icons[presetIcons[preset.id] ?? categoryIcons[preset.category] ?? 'point'];
+  // Presets always render source SVGs copied from iD; unknown upstream icon packs
+  // fall back to iD's generic preset-line asset rather than hand-drawn substitutes.
+  return schemaIconAssets[preset.icon] ?? idOtherLine;
 }
 
 export function geometryIcon(type: 'node' | 'way' | 'area' | 'relation'): string {

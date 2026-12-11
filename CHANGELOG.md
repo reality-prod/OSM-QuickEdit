@@ -33,7 +33,24 @@ semantic-ish pre-release versions (`0.2.0-alpha.1`).
 
 ## [Unreleased]
 
+### Fixed
+
+- GitHub Pages builds now fall back to the checked-in local OAuth configuration when Actions secrets are unset, instead of allowing empty workflow environment variables to shadow Vite's `.env` values.
+- Automatic OSM loading now begins at zoom 14 and can recursively subdivide oversized viewport requests into smaller chunks (up to four split levels), rather than refusing to load until zoom 16.
+- Editor theme aliases now resolve through the shared design tokens instead of maintaining a second independent set of light/dark colors in `editor.css`.
+
 ### Added
+
+- Vendored the iD Tagging Schema snapshot, including 1,608 translated searchable presets, 766 fields, categories, defaults, deprecated/discarded tags and English labels.
+- Standalone source SVGs copied directly from iD, with preset icon resolution and attribution for the iD/Font Awesome licenses.
+- A repeatable `npm run schema:update` command to refresh the vendored schema data and copied SVGs.
+- A documented-shape `.env.example` template for local OAuth configuration.
+
+### Changed
+
+- Presets are schema-driven instead of a hand-maintained TypeScript array. The adapter resolves translated labels, field templates, primary/optional fields, categories, geometry and search terms; exact tag matching uses a prebuilt index.
+- Removed the optional local A2A/MCP runtime, its launch configuration and npm scripts. Contributor documentation, the Rust/WASM core and editor functionality remain intact.
+
 
 - Initial experimental scaffold: landing page, editor shell, Violet design system and logo.
 - Typed OSM model, history and editing operations with unit tests.
