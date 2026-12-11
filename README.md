@@ -33,7 +33,7 @@ accessible colour scheme and a logo that is ours.
 - Batch operations: search, select all matches, set/remove a tag or delete them together.
 - OSM API v0.6 client: bbox download, changeset create, upload with `<create>/<modify>/<delete if-unused>`, close, conflict and rate-limit handling.
 - Full editing workflow: select/move, add nodes/lines/areas, split/merge/simplify ways, delete with reference cleanup, undo/redo, presets, tag editor, relations, search and validation.
-- Local autosave/restore, OSM XML import/export and a review-before-upload dialog.
+- Local autosave/restore of the working graph and server baseline, OSM XML import/export and a review-before-upload dialog. Undo/redo history is currently session-only.
 - Validation rules ported in spirit from iD and JOSM.
 - Rust core (geometry, vector processing, diffing, OSM XML, validation) compiled to WebAssembly and used by the UI, with a TypeScript fallback.
 - `npm run verify` runs TypeScript tests, Rust tests, typecheck and the production build.

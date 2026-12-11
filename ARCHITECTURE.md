@@ -43,11 +43,12 @@ QuickEdit is a browser application with a Rust computation core.
    client with typed requests, retries and clear error types. No direct fetch
    calls in UI code.
 6. **No server of our own.** The deployed site is static. OAuth PKCE and OSM
-   API calls run in the browser; drafts and undo history remain in browser
-   storage. Only an explicit upload sends a changeset to OpenStreetMap.
-7. **Storage is not a backend.** The current autosave uses browser
-   `localStorage`; `osm-auth` also stores its token and PKCE state there. This is
-   client-side persistence, but it is persistent across tabs and browser restarts.
+   API calls run in the browser; the current graph and server baseline are
+   autosaved locally, while undo/redo history remains in session memory. Only
+   an explicit upload sends a changeset to OpenStreetMap.
+7. **Storage is not a backend.** The current graph/baseline autosave uses browser `localStorage`; undo/redo
+   history is memory-only. `osm-auth` also stores its token and temporary PKCE
+   state in `localStorage`. This is client-side persistence, not a remote store.
 
 ## Key modules
 
