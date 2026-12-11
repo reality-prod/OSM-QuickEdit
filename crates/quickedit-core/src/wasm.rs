@@ -13,10 +13,7 @@ pub fn version() -> String {
 }
 
 #[wasm_bindgen(js_name = pointInPolygon)]
-pub fn point_in_polygon_json(
-    point_json: &str,
-    polygon_json: &str,
-) -> Result<bool, JsValue> {
+pub fn point_in_polygon_json(point_json: &str, polygon_json: &str) -> Result<bool, JsValue> {
     let point: (f64, f64) = serde_json::from_str(point_json)
         .map_err(|error| JsValue::from_str(&format!("Invalid point: {error}")))?;
     let polygon: Vec<(f64, f64)> = serde_json::from_str(polygon_json)
