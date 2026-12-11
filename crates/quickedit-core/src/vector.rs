@@ -139,10 +139,10 @@ mod tests {
             (0.0007, 0.002),
             (0.001, 0.003),
         ];
-        let indices = simplify_polyline_indices(&line, 0.2);
+        let indices = simplify_polyline_indices(&line, 2.0);
         assert_eq!(indices.first(), Some(&0));
         assert_eq!(indices.last(), Some(&3));
-        assert!(indices.len() < line.len());
+        assert_eq!(indices, vec![0, 2, 3]);
         assert_eq!(
             simplify_polyline_indices(&line, 0.0),
             vec![0, 1, 2, 3]

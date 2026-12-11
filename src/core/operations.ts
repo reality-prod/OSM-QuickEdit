@@ -396,10 +396,31 @@ export function addVertexToWay(graph: Graph, wayId: OsmId, index: number, lat: n
 }
 
 /** Apply retained indices to an open way without dropping shared or relation-member nodes. */
-export function simplifyWay(graph:Graph,wayId:OsmId,retainedIndices:number[]):boolean{
- const way=graph.way(wayId);if(!way||graph.isClosed(way)||way.nodes.length<3)return false;
- const keep=new Set([0,way.nodes.length-1,...retainedIndices]);
- way.nodes.forEach((id,index)=>{if (graph.parentWays(id).some((parent) => parent.id !== wayId) || [...graph.ofType('relation')].some((relation) => relation.members.some((member) => member.type === 'node' && member.ref === id))) keep.add(index);});
- const next=[...keep].filter(i=>Number.isInteger(i)&&i>=0&&i<way.nodes.length).sort((a,b)=>a-b).map(i=>way.nodes[i]);
- if(next.length<2||next.length>=way.nodes.length)return false;way.nodes=next;return true;
+export function simplifyWay(graph: Graph, wayId: OsmId, retainedIndices: number[]): boolean {
+  const way = graph.way(wayId);
+  if (!way || graph.isClosed(way) || way.nodes.length < 3) return false;
+
+  const keep = new Set([0, way.nodes.length - 1, ...retainedIndices]);
+  const directlyReferencedNodes = new Set(
+    [...graph.ofType('relation')].flatMap((relation) =>
+      relation.members
+        .filter((member) => member.type === 'node')
+        .map((member) => member.ref),
+    ),
+  );
+
+  way.nodes.forEach((id, index) => {
+    if (graph.parentWays(id).some((parent) => parent.id !== wayId) || directlyReferencedNodes.has(id)) {
+      keep.add(index);
+    }
+  });
+
+  const next = [...keep]
+    .filter((index) => Number.isInteger(index) && index >= 0 && index < way.nodes.length)
+    .sort((a, b) => a - b)
+    .map((index) => way.nodes[index]);
+  if (next.length < 2 || next.length >= way.nodes.length) return false;
+
+  way.nodes = next;
+  return true;
 }

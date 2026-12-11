@@ -69,13 +69,40 @@ export function coreInitializationError(): string | undefined {
   return initializationError;
 }
 
-export function vectorPointInPolygon(point:{lat:number;lon:number},ring:Array<{lat:number;lon:number}>):boolean{
- if(wasm){try{return wasm.pointInPolygon(JSON.stringify([point.lat,point.lon]),JSON.stringify(ring.map(p=>[p.lat,p.lon])));}catch{/* TS fallback */}}
- return tsPointInPolygon(point,ring);
+export function vectorPointInPolygon(
+  point: { lat: number; lon: number },
+  ring: Array<{ lat: number; lon: number }>,
+): boolean {
+  if (wasm) {
+    try {
+      return wasm.pointInPolygon(
+        JSON.stringify([point.lat, point.lon]),
+        JSON.stringify(ring.map((vertex) => [vertex.lat, vertex.lon])),
+      );
+    } catch {
+      // Fall back to the equivalent TypeScript implementation.
+    }
+  }
+  return tsPointInPolygon(point, ring);
 }
-export function simplifyPolyline(points:Array<{lat:number;lon:number}>,toleranceMeters:number):number[]{
- if(wasm){try{return JSON.parse(wasm.simplifyPolylineIndices(JSON.stringify(points.map(p=>[p.lat,p.lon])),toleranceMeters)) as number[];}catch{/* TS fallback */}}
- return tsSimplifyPolylineIndices(points,toleranceMeters);
+
+export function simplifyPolyline(
+  points: Array<{ lat: number; lon: number }>,
+  toleranceMeters: number,
+): number[] {
+  if (wasm) {
+    try {
+      return JSON.parse(
+        wasm.simplifyPolylineIndices(
+          JSON.stringify(points.map((point) => [point.lat, point.lon])),
+          toleranceMeters,
+        ),
+      ) as number[];
+    } catch {
+      // Fall back to the equivalent TypeScript implementation.
+    }
+  }
+  return tsSimplifyPolylineIndices(points, toleranceMeters);
 }
 export function distanceMeters(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {
   return wasm ? wasm.haversineMeters(a.lat, a.lon, b.lat, b.lon) : haversine(a, b);
