@@ -26,16 +26,16 @@ accessible colour scheme and a logo that is ours.
 - Landing page and a full-screen editor (`/editor.html`) with a Leaflet map.
 - Free global imagery sources (Esri World Imagery, Sentinel-2 cloudless, NASA GIBS, OSM, Carto, OpenTopoMap) with correct attribution.
 - OSM data in a typed, undoable graph: nodes, ways, relations and tags.
-- Tools: select/move nodes, draw lines and areas, delete, tag editor, presets.
+- Tools: select/move nodes, draw lines and areas, delete, tag editor, presets, line simplification and geometry transforms.
 - OSM sign-in using `osm-auth` (OAuth 2.0 Authorization Code + PKCE); the deployment supplies a public client ID.
 - OSM data loads automatically for the map view (zoom 14+), merged into your working copy without counting as edits.
 - Town, street, place and POI names on the map, including a names-only overlay on aerial imagery.
 - Batch operations: search, select all matches, set/remove a tag or delete them together.
 - OSM API v0.6 client: bbox download, changeset create, upload with `<create>/<modify>/<delete if-unused>`, close, conflict and rate-limit handling.
-- Full editing workflow: select/move, add nodes/lines/areas, split/merge ways, delete with reference cleanup, undo/redo, presets, tag editor, relations, search and validation.
+- Full editing workflow: select/move, add nodes/lines/areas, split/merge/simplify ways, delete with reference cleanup, undo/redo, presets, tag editor, relations, search and validation.
 - Local autosave/restore, OSM XML import/export and a review-before-upload dialog.
 - Validation rules ported in spirit from iD and JOSM.
-- Rust core (geometry, diffing, OSM XML, validation) compiled to WebAssembly and used by the UI, with a TypeScript fallback.
+- Rust core (geometry, vector processing, diffing, OSM XML, validation) compiled to WebAssembly and used by the UI, with a TypeScript fallback.
 - `npm run verify` runs TypeScript tests, Rust tests, typecheck and the production build.
 - `npm run clean` / `npm run clean:all` to remove build artifacts and dependencies.
 
@@ -77,7 +77,7 @@ Users never enter a client ID. QuickEdit delegates the PKCE challenge and token 
    redirect URI you serve the editor from, one per line, for example:
    `https://reality-prod.github.io/OSM-QuickEdit/editor.html` and `http://127.0.0.1:5173/editor.html`.
 2. In the GitHub repository: *Settings → Secrets and variables → Actions* → add the secret `OSM_CLIENT_ID`.
-   Optionally add `OSM_DEV_CLIENT_ID` (an app registered on `master.apis.dev.openstreetmap.org`) and the
+   Optionally add `OSM_DEV_CLIENT_ID` (a **separate** app registered on `master.apis.dev.openstreetmap.org`) and the
    variable `OAUTH_REDIRECT_URI` if the deployed URL is not simply where the page is served.
 3. *Settings → Pages → Source: GitHub Actions*. Every push to `main` builds and deploys the site.
 
