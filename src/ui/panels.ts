@@ -225,7 +225,7 @@ export class Sidebar {
     const kindLabel = preset?.label ?? (kind === 'node' ? (isVertex ? 'Vertex' : 'Point') : kind === 'area' ? 'Area' : kind === 'way' ? 'Line' : 'Relation');
     const title = element.tags.name?.trim() || preset?.label || displayName(element);
     const extra = this.state.selection.size > 1 ? ` · +${this.state.selection.size - 1} more selected` : '';
-    return `<div class="element-header"><span class="element-icon">${icon}</span><div class="element-text"><strong>${escapeHtml(Object.keys(element.tags).length ? title : `Untagged ${kindLabel.toLowerCase()}`)}</strong><small>${escapeHtml(kindLabel)} · ${shortId(ref)}${element.id < 0 ? ' <span class="new-pill">New</span>' : ` · v${element.version}`}${extra}</small></div></div>`;
+    return `<div class="element-header"><span class="element-icon">${icon}</span><div class="element-text"><strong>${escapeHtml(Object.keys(element.tags).length ? title : `Untagged ${kindLabel.toLowerCase()}`)}</strong><small>${escapeHtml(kindLabel)} · ${shortId(ref)}${element.id < 0 ? ' <span class="new-pill">New</span>' : ` · v${element.version}`}${extra}</small></div>${preset ? '<button type="button" class="qe-btn ghost small element-select-similar" data-action="select-similar" title="Select every loaded feature with this type">Select similar</button>' : ''}</div>`;
   }
 
   private multiTagsHtml(refs: ElementRef[]): string {
@@ -507,6 +507,17 @@ export class Sidebar {
       case 'change-type':
         this.setPanel('presets');
         return;
+      case 'select-similar': {
+        const current = element ? matchPreset(element) : undefined;
+        if (!current) return;
+        const refs = [...this.state.graph.all()]
+          .filter((candidate) => matchPreset(candidate)?.id === current.id)
+          .map((candidate) => ({ type: candidate.type, id: candidate.id }));
+        this.state.select(refs);
+        this.setPanel('tags');
+        this.callbacks.onMessage(`Selected ${refs.length} loaded ${current.label.toLowerCase()} features.`);
+        return;
+      }
       case 'toggle-geometry':
         this.toggleSelectedGeometry();
         return;
