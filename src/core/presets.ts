@@ -189,7 +189,7 @@ export function searchPresets(query: string): Preset[] {
     preset.id.toLocaleLowerCase().includes(q) ||
     preset.category.toLocaleLowerCase().includes(q) ||
     preset.terms.some((term) => term.toLocaleLowerCase().includes(q)) ||
-    Object.entries(preset.tags).some(([key, value]) => `${key}=${value}`.toLocaleLowerCase().includes(q)),
+    Object.entries(preset.tags).some(([key, value]) => `${key}=${value}`.toLocaleLowerCase().includes(q))
   ));
 }
 
