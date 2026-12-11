@@ -38,13 +38,24 @@ jobs:
       - run: npm test
       - run: npm run build:wasm
       - name: Build
-        run: npm run build
+        # Empty Actions secrets must not shadow a valid local .env configuration.
+        # OSM OAuth client IDs are public identifiers; PKCE has no client secret.
         env:
-          # The OAuth client ID is public (PKCE has no secret) but is kept in
-          # repository secrets so forks can register their own application.
           VITE_OSM_CLIENT_ID: ${{ secrets.OSM_CLIENT_ID }}
           VITE_OSM_DEV_CLIENT_ID: ${{ secrets.OSM_DEV_CLIENT_ID }}
           VITE_OAUTH_REDIRECT_URI: ${{ vars.OAUTH_REDIRECT_URI }}
+        run: |
+          if [ -z "${VITE_OSM_CLIENT_ID:-}" ] && [ -f .env ]; then
+            VITE_OSM_CLIENT_ID="$(sed -n 's/^VITE_OSM_CLIENT_ID=//p' .env | head -n 1)"
+          fi
+          if [ -z "${VITE_OSM_DEV_CLIENT_ID:-}" ] && [ -f .env ]; then
+            VITE_OSM_DEV_CLIENT_ID="$(sed -n 's/^VITE_OSM_DEV_CLIENT_ID=//p' .env | head -n 1)"
+          fi
+          if [ -z "${VITE_OAUTH_REDIRECT_URI:-}" ] && [ -f .env ]; then
+            VITE_OAUTH_REDIRECT_URI="$(sed -n 's/^VITE_OAUTH_REDIRECT_URI=//p' .env | head -n 1)"
+          fi
+          export VITE_OSM_CLIENT_ID VITE_OSM_DEV_CLIENT_ID VITE_OAUTH_REDIRECT_URI
+          npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
