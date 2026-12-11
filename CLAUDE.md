@@ -1,8 +1,8 @@
-# CLAUDE.md — context for Claude-based tooling
+# Contributor Context — QuickEdit
 
-QuickEdit lives at `/home/user/QuickEdit`. This file gives Claude (CLI, Code,
-Desktop or IDE integration) enough context to continue work safely. The fuller
-agent playbook is in `AGENTS.md`; the point-in-time state is in `Summary.md`.
+QuickEdit lives at `/home/user/QuickEdit`. This file gives contributors a concise
+project overview. The full contributor conventions are in `AGENTS.md`; the
+point-in-time state is in `Summary.md`.
 
 ## Project in one paragraph
 
@@ -21,13 +21,14 @@ v0.6 client with full changeset upload. Status: **Alpha (`0.2.0-alpha.1`)**.
 4. Original brief: `/home/user/a.tst`. Local reference repos: `/home/user/josm`,
    `/home/user/iD`, `/home/user/rapid` — study, do not re-clone.
 
-## Commands Claude should use
+## Common commands
 
 ```bash
 cd /home/user/QuickEdit
 npm install                 # only if node_modules is missing
 npm run dev                 # landing /, editor /editor.html
 npm run verify              # typecheck + Vitest + cargo test + Vite build
+npm run schema:update       # refresh the vendored iD schema and source SVGs
 npm run build:wasm          # after editing Rust; then npm run build
 npm run clean               # build outputs/caches (removes public/wasm)
 npm run clean:all           # also node_modules and Rust target/

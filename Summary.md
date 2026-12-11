@@ -1,8 +1,8 @@
 # Summary.md — QuickEdit master knowledge base
 
-> **This is the single source of truth for context in this session.** Agents read
-> this first (`AGENTS.md` and `CLAUDE.md` point here); humans can read it as a
-> status report, architecture guide, bug ledger and to-do list. It deliberately
+> **This is the single source of truth for project context.** Contributors can
+> read this first (`AGENTS.md` and `CLAUDE.md` point here); use it as a status
+> report, architecture guide, bug ledger and to-do list. It deliberately
 > contains the *why* as well as the *what* so work can continue without losing
 > reasoning. Keep it updated when a decision is made or a stage is completed.
 
@@ -13,7 +13,7 @@ dev-API round-trip still unverified.**
 
 ---
 
-## 0. TL;DR for a new agent
+## 0. TL;DR for contributors
 
 - Working editor: landing page + Leaflet/SVG editor, full local edit loop,
   OAuth2 PKCE sign-in, OSM API v0.6 changeset upload, Rust/WASM core with TS
@@ -646,17 +646,16 @@ npm run dev                 # landing /, editor /editor.html
 npm run verify              # typecheck + tests + rust tests + build
 npm run build:wasm          # after Rust changes
 npm run check:wasm
+npm run schema:update        # refresh the vendored iD tagging schema and SVG assets
 npm run clean               # dist/caches + public/wasm
 npm run clean:dist
 npm run clean:all           # also node_modules + Rust target
 npm audit
-npm run agents:setup          # Python venv + A2A/MCP dependencies
-npm run agents:up             # MCP + 4 A2A agents + self-maintaining loop
-npm run agents:test           # 7 offline agent-network tests
 ```
 
-Agent network endpoints: MCP `http://127.0.0.1:9275/mcp`; A2A planner/builder/
-reviewer/researcher on ports `9211`-`9214`. See §14 and `tools/agents/README.md`.
+The optional local A2A/MCP runtime has been retired. Its server code, client
+configs and launch scripts are no longer part of the project; §14 retains a
+historical record so old implementation decisions are not lost.
 
 Serving a built copy: `python3 -m http.server 8123 --directory dist` then open
 `http://127.0.0.1:8123/editor.html`.
@@ -669,7 +668,7 @@ This file consolidates: (a) the verified current repository state and all code
 read during this session; (b) the original brief in `/home/user/a.tst`; (c)
 documentation research on OSM OAuth2, API v0.6/osmChange and imagery terms
 (sources in §5); (d) the bug ledger from the development session; and (e) a
-fresh explore-agent survey of the three local reference repositories (§3.4),
+fresh survey of the three local reference repositories (§3.4),
 whose concrete file paths and licence/attribution notes are now written into
 this document. Detailed transcripts of earlier subagent runs are not retained;
 where a conclusion depends on memory rather than current code, it is marked as
@@ -678,7 +677,13 @@ guessing.
 
 ---
 
-## 14. Local A2A/MCP agent network (added after the docs commit)
+## 14. Retired local A2A/MCP network (historical record)
+
+> **Retired:** The optional local agent runtime was removed during the
+> maintainability refactor. The `tools/agents/` source tree, `.mcp.json`,
+> `opencode.json`, and `agents:*` npm scripts no longer exist. The notes below
+> are retained as project history only; do not use them as setup instructions.
+
 
 The user asked for a zero-cost network in which Claude, ChatGPT, llama.cpp and
 other agents can cooperate and help maintain QuickEdit. The conclusion reached:
@@ -774,7 +779,7 @@ localhost services publicly requires auth and a reverse proxy.
 
 ## 16. Backend overhaul (2026-11-29, branch ui/redesign-dark-mode)
 
-This batch follows the original architecture and agent instructions. The
+This batch follows the original architecture and contributor conventions. The
 original ARCHITECTURE.md was preserved and extended with backend contracts
 rather than replaced.
 

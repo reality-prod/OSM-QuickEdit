@@ -1,8 +1,8 @@
-# AGENTS.md — QuickEdit contributor / agent playbook
+# Contributor Guide — QuickEdit project conventions
 
-This file is the canonical instruction set for AI agents and human contributors
-working in `/home/user/QuickEdit`. Read `Summary.md` first for a snapshot of the
-current state, then this file for the rules of the road.
+This file is the canonical contributor guide for the QuickEdit repository.
+Read `Summary.md` first for a snapshot of the current state, then use this file
+for project invariants and conventions.
 
 ## 1. What this project is
 
@@ -29,6 +29,7 @@ Reference repos already present locally: `/home/user/josm`, `/home/user/iD`,
 - Node >= 20, npm >= 10, Rust toolchain with the `wasm32-unknown-unknown` target,
   and `wasm-pack` (v0.15.1 was used successfully).
 - Install: `npm install`
+- Refresh the vendored iD schema and SVGs: `npm run schema:update`
 - Dev server: `npm run dev` (landing at `/`, editor at `/editor.html`)
 - **Always verify before reporting success:**
 
@@ -61,7 +62,10 @@ src/core/history.ts             Snapshot undo/redo, diff classification
 src/core/operations.ts          add/move/split/merge/delete/tag actions
 src/core/geometry.ts            haversine, length, area, bounds
 src/core/validation.ts          Severity-tagged rule engine
-src/core/presets.ts             iD-style presets and fields
+src/core/presets.ts             Typed adapter over the vendored iD Tagging Schema
+src/data/id-tagging-schema/     Vendored presets, fields, translations and tag metadata
+src/assets/icons/id/            Source SVG assets copied directly from iD
+scripts/update-id-schema.mjs    Refresh the vendored schema and source SVGs
 src/core/search.ts              Overpass-like query parser
 src/core/shortcuts.ts           Keyboard shortcut catalogue
 src/core/state.ts               EditorState: graph + history + selection + autsave

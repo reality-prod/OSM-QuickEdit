@@ -2,6 +2,10 @@ import type { OsmElement, Tags } from './types';
 import rawPresets from '../data/id-tagging-schema/presets.min.json';
 import rawFields from '../data/id-tagging-schema/fields.min.json';
 import rawCategories from '../data/id-tagging-schema/preset_categories.min.json';
+import rawDefaults from '../data/id-tagging-schema/preset_defaults.min.json';
+import rawDeprecated from '../data/id-tagging-schema/deprecated.min.json';
+import rawDiscarded from '../data/id-tagging-schema/discarded.min.json';
+import rawTranslations from '../data/id-tagging-schema/translations.en.min.json';
 
 export type FieldType = 'text' | 'combo' | 'select' | 'checkbox' | 'number';
 export interface PresetField {
@@ -11,6 +15,7 @@ export interface PresetField {
   type: FieldType;
   placeholder?: string;
   options?: string[];
+  optionLabels?: Record<string, string>;
   default?: string;
 }
 export interface Preset {
@@ -26,22 +31,50 @@ export interface Preset {
   matchScore: number;
 }
 interface SchemaPreset {
-  name?: string; icon?: string; geometry?: string[]; tags?: Tags;
-  fields?: string[]; terms?: string[]; searchable?: boolean; matchScore?: number;
+  icon?: string;
+  geometry?: string[];
+  tags?: Tags;
+  fields?: string[];
+  moreFields?: string[];
+  searchable?: boolean;
+  matchScore?: number;
 }
 interface SchemaField {
-  key?: string; keys?: string[]; label?: string; type?: string;
-  options?: unknown[]; placeholder?: string; default?: string;
+  key?: string;
+  keys?: string[];
+  type?: string;
+  options?: unknown[];
+  placeholder?: string;
+  default?: string;
 }
 interface SchemaCategory { members?: string[]; }
+interface FieldTranslation {
+  label?: string;
+  placeholder?: string;
+  options?: Record<string, unknown>;
+  terms?: string[];
+}
+interface PresetTranslation { name?: string; terms?: string[]; aliases?: string[]; }
+interface SchemaTranslations {
+  presets: {
+    categories: Record<string, { name?: string }>;
+    fields: Record<string, FieldTranslation>;
+    presets: Record<string, PresetTranslation>;
+  };
+}
 
 const schemaPresets = rawPresets as Record<string, SchemaPreset>;
 const schemaFields = rawFields as Record<string, SchemaField>;
 const schemaCategories = rawCategories as Record<string, SchemaCategory>;
-const categoryByPreset = new Map<string, string>();
+const translations = (rawTranslations as { en: SchemaTranslations }).en.presets;
 
+export const presetDefaults = rawDefaults as Record<string, string[]>;
+export const deprecatedTagMappings = rawDeprecated as Record<string, { old: Tags; replace?: Tags }>;
+export const discardedTags = rawDiscarded as Record<string, boolean>;
+
+const categoryByPreset = new Map<string, string>();
 for (const [categoryId, category] of Object.entries(schemaCategories)) {
-  const label = humanize(categoryId.replace(/^category-/, ''));
+  const label = translations.categories[categoryId]?.name ?? humanize(categoryId.replace(/^category-/, ''));
   for (const presetId of category.members ?? []) categoryByPreset.set(presetId, label);
 }
 
@@ -50,14 +83,14 @@ function humanize(value: string): string {
     .map((part) => part[0].toUpperCase() + part.slice(1)).join(' ');
 }
 
-function fieldReferences(id: string, visited = new Set<string>()): string[] {
-  if (visited.has(id)) return [];
-  visited.add(id);
-  const definition = schemaPresets[id];
-  if (!definition) return [];
-  return (definition.fields ?? []).flatMap((reference) => {
+function expandFieldReferences(references: string[], visited = new Set<string>()): string[] {
+  return references.flatMap((reference) => {
     const fieldId = reference.replace(/^\\{/, '').replace(/\\}$/, '');
-    if (fieldId.startsWith('@templates/')) return fieldReferences(fieldId, visited);
+    if (fieldId.startsWith('@templates/')) {
+      if (visited.has(fieldId)) return [];
+      visited.add(fieldId);
+      return expandFieldReferences(schemaPresets[fieldId]?.fields ?? [], visited);
+    }
     return schemaFields[fieldId] ? [fieldId] : [];
   });
 }
@@ -67,7 +100,18 @@ function normalizeField(id: string): PresetField | undefined {
   if (!field) return undefined;
   const key = field.key ?? field.keys?.[0];
   if (!key) return undefined;
-  const options = (field.options ?? []).filter((option): option is string => typeof option === 'string');
+
+  const translated = translations.fields[id] ?? {};
+  const schemaOptions = (field.options ?? []).filter((option): option is string => typeof option === 'string');
+  const options = schemaOptions.length ? schemaOptions : Object.keys(translated.options ?? {});
+  const optionLabels = Object.fromEntries(options.map((option) => {
+    const value = translated.options?.[option];
+    const label = typeof value === 'string' ? value :
+      value && typeof value === 'object' && 'title' in value && typeof value.title === 'string'
+        ? value.title : option;
+    return [option, label];
+  }));
+
   const schemaType = field.type ?? 'text';
   const type: FieldType =
     schemaType === 'check' ? 'checkbox' :
@@ -75,10 +119,11 @@ function normalizeField(id: string): PresetField | undefined {
     schemaType === 'radio' || schemaType === 'access' ? 'select' :
     schemaType === 'combo' || schemaType === 'semiCombo' || schemaType === 'manyCombo' ? 'combo' :
     'text';
+
   return {
-    id, key, label: field.label ?? humanize(id.split('/').at(-1) ?? id), type,
-    ...(field.placeholder ? { placeholder: field.placeholder } : {}),
-    ...(options.length ? { options } : {}),
+    id, key, label: translated.label ?? humanize(id.split('/').at(-1) ?? id), type,
+    ...((translated.placeholder ?? field.placeholder) ? { placeholder: translated.placeholder ?? field.placeholder } : {}),
+    ...(options.length ? { options, optionLabels } : {}),
     ...(field.default ? { default: field.default } : {}),
   };
 }
@@ -95,15 +140,22 @@ function normalizeGeometry(geometry: string[] = []): Preset['geometry'] {
 }
 
 function normalizePreset(id: string, source: SchemaPreset): Preset | undefined {
-  if (!source.name || !source.tags || source.searchable === false || id.startsWith('@') || id.startsWith('category-')) return undefined;
+  const translated = translations.presets[id];
+  if (!translated?.name || !source.tags || source.searchable === false || id.startsWith('@') || id.startsWith('category-')) return undefined;
   const geometry = normalizeGeometry(source.geometry);
   if (!geometry.length) return undefined;
-  const fields = [...new Set(fieldReferences(id))]
+
+  const fields = [...new Set(expandFieldReferences(source.fields ?? []))]
     .map(normalizeField).filter((field): field is PresetField => Boolean(field));
+  const moreFields = [...new Set(expandFieldReferences(source.moreFields ?? []))]
+    .map(normalizeField).filter((field): field is PresetField => Boolean(field));
+
   return {
-    id, label: source.name, icon: source.icon ?? '',
+    id, label: translated.name, icon: source.icon ?? '',
     category: categoryByPreset.get(id) ?? humanize(id.split('/')[0] ?? 'Other'),
-    geometry, tags: source.tags, fields, terms: source.terms ?? [], matchScore: source.matchScore ?? 0,
+    geometry, tags: source.tags, fields, moreFields,
+    terms: [...(translated.terms ?? []), ...(translated.aliases ?? [])],
+    matchScore: source.matchScore ?? 0,
   };
 }
 
@@ -112,6 +164,17 @@ export const presets: Preset[] = Object.entries(schemaPresets)
   .map(([id, definition]) => normalizePreset(id, definition))
   .filter((preset): preset is Preset => Boolean(preset))
   .sort((a, b) => a.category.localeCompare(b.category) || a.label.localeCompare(b.label));
+
+const presetsByTag = new Map<string, Preset[]>();
+for (const preset of presets) {
+  for (const [key, value] of Object.entries(preset.tags)) {
+    if (value === '*') continue;
+    const signature = `${key}=${value}`;
+    const bucket = presetsByTag.get(signature) ?? [];
+    bucket.push(preset);
+    presetsByTag.set(signature, bucket);
+  }
+}
 
 export function searchPresets(query: string): Preset[] {
   const q = query.trim().toLocaleLowerCase();
@@ -125,15 +188,20 @@ export function searchPresets(query: string): Preset[] {
   );
 }
 
-/** Exact tag matches first; matchScore resolves schema-defined ties. */
+/** Indexed exact-tag matching; the most specific candidate wins. */
 export function matchPreset(element: OsmElement): Preset | undefined {
+  const candidates = new Set<Preset>();
+  for (const [key, value] of Object.entries(element.tags)) {
+    for (const preset of presetsByTag.get(`${key}=${value}`) ?? []) candidates.add(preset);
+  }
+
   let best: Preset | undefined;
   let bestScore = 0;
-  for (const preset of presets) {
+  for (const preset of candidates) {
     const entries = Object.entries(preset.tags).filter(([, value]) => value !== '*');
-    if (!entries.length) continue;
-    const score = entries.reduce((sum, [key, value]) => sum + (element.tags[key] === value ? 1 : 0), 0);
-    if (score === entries.length && (score > bestScore || (score === bestScore && preset.matchScore > (best?.matchScore ?? 0)))) {
+    if (!entries.length || !entries.every(([key, value]) => element.tags[key] === value)) continue;
+    const score = entries.length;
+    if (score > bestScore || (score === bestScore && preset.matchScore > (best?.matchScore ?? 0))) {
       best = preset;
       bestScore = score;
     }

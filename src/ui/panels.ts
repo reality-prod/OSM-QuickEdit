@@ -190,7 +190,7 @@ export class Sidebar {
 
     const intro = element
       ? `<div class="panel-title">What is this? <span class="muted">${Math.min(totalFound, this.presetLimit)}${totalFound > this.presetLimit ? ` of ${totalFound}` : ''} types</span></div>`
-      : `<div class="panel-title">Add a feature <span class="muted">${found.length} types</span></div>`;
+      : `<div class="panel-title">Add a feature <span class="muted">${Math.min(totalFound, this.presetLimit)}${totalFound > this.presetLimit ? ` of ${totalFound}` : ''} types</span></div>`;
     return `${header}${this.actionsHtml()}
       <div class="panel-section">
         ${intro}
@@ -229,17 +229,21 @@ export class Sidebar {
     const entries = Object.entries(element.tags);
     const preset = matchPreset(element);
     const fields = preset
-      ? `<div class="panel-section"><div class="panel-title">${presetIcon(preset)} ${escapeHtml(preset.label)} <span class="muted">details</span></div>${preset.fields
+      ? `<div class="panel-section"><div class="panel-title">${presetIcon(preset)} ${escapeHtml(preset.label)} <span class="muted">details</span></div>${[...preset.fields, ...(this.showMorePresetFields ? preset.moreFields : [])]
           .map(
             (field) => `<div class="field-group"><label for="field-${escapeHtml(field.key)}">${escapeHtml(field.label)}</label>${
-              field.type === 'select' || field.type === 'checkbox'
+              field.type === 'checkbox'
+                ? `<input id="field-${escapeHtml(field.key)}" data-action="field" data-key="${escapeHtml(field.key)}" type="checkbox" value="yes" ${element.tags[field.key] === 'yes' ? 'checked' : ''} />`
+                : field.type === 'select'
                 ? `<select id="field-${escapeHtml(field.key)}" data-action="field" data-key="${escapeHtml(field.key)}"><option value=""></option>${(field.options ?? ['yes', 'no'])
-                    .map((option) => `<option value="${escapeHtml(option)}" ${element.tags[field.key] === option ? 'selected' : ''}>${escapeHtml(option)}</option>`)
+                    .map((option) => `<option value="${escapeHtml(option)}" ${element.tags[field.key] === option ? 'selected' : ''}>${escapeHtml(field.optionLabels?.[option] ?? option)}</option>`)
                     .join('')}</select>`
+                : field.type === 'combo'
+                ? `<input id="field-${escapeHtml(field.key)}" data-action="field" data-key="${escapeHtml(field.key)}" list="field-options-${escapeHtml(field.id)}" placeholder="${escapeHtml(field.placeholder ?? '')}" value="${escapeHtml(element.tags[field.key] ?? '')}" /><datalist id="field-options-${escapeHtml(field.id)}">${(field.options ?? []).map((option) => `<option value="${escapeHtml(option)}">${escapeHtml(field.optionLabels?.[option] ?? option)}</option>`).join('')}</datalist>`
                 : `<input id="field-${escapeHtml(field.key)}" data-action="field" data-key="${escapeHtml(field.key)}" type="${field.type === 'number' ? 'number' : 'text'}" placeholder="${escapeHtml(field.placeholder ?? '')}" value="${escapeHtml(element.tags[field.key] ?? '')}" />`
             }</div>`,
           )
-          .join('')}</div>`
+          .join('')}${preset.moreFields.length ? `<button type="button" class="qe-btn secondary" data-action="preset-more-fields">${this.showMorePresetFields ? 'Fewer fields' : `More fields (${preset.moreFields.length})`}</button>` : ''}</div>`
       : '';
 
     const textValue = entries.map(([key, value]) => `${key}=${value}`).join('\n');
@@ -409,6 +413,10 @@ export class Sidebar {
         this.presetLimit += 120;
         this.render();
         return;
+      case 'preset-more-fields':
+        this.showMorePresetFields = !this.showMorePresetFields;
+        this.render();
+        return;
       case 'preset': {
         const preset = presets.find((item) => item.id === target.dataset.id);
         if (preset) this.callbacks.onPreset(preset);
@@ -536,7 +544,8 @@ export class Sidebar {
     }
 
     if (action === 'field' && input.dataset.key) {
-      this.state.perform('Edit details', (graph) => setTag(graph, ref, input.dataset.key!, input.value));
+      const value = input instanceof HTMLInputElement && input.type === 'checkbox' ? (input.checked ? 'yes' : 'no') : input.value;
+      this.state.perform('Edit details', (graph) => setTag(graph, ref, input.dataset.key!, value));
       return;
     }
 

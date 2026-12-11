@@ -41,14 +41,15 @@ semantic-ish pre-release versions (`0.2.0-alpha.1`).
 
 ### Added
 
-- Vendored the iD Tagging Schema snapshot (presets, fields, categories, defaults, deprecated and discarded tags), normalized through a typed preset adapter.
-- Standalone SVG assets sourced directly from iD, with schema-icon resolution for presets.
+- Vendored the iD Tagging Schema snapshot, including 1,608 translated searchable presets, 766 fields, categories, defaults, deprecated/discarded tags and English labels.
+- Standalone source SVGs copied directly from iD, with preset icon resolution and attribution for the iD/Font Awesome licenses.
+- A repeatable `npm run schema:update` command to refresh the vendored schema data and copied SVGs.
 - A documented-shape `.env.example` template for local OAuth configuration.
 
 ### Changed
 
-- Presets are now schema-driven instead of a hand-maintained TypeScript array. Adding or updating a preset is a data change, not a UI-code change.
-- Removed the optional local AI-agent/MCP server and its launch configuration. Rust, editor functionality and project documentation remain intact.
+- Presets are schema-driven instead of a hand-maintained TypeScript array. The adapter resolves translated labels, field templates, primary/optional fields, categories, geometry and search terms; exact tag matching uses a prebuilt index.
+- Removed the optional local A2A/MCP runtime, its launch configuration and npm scripts. Contributor documentation, the Rust/WASM core and editor functionality remain intact.
 
 
 - Initial experimental scaffold: landing page, editor shell, Violet design system and logo.
