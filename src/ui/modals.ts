@@ -118,10 +118,10 @@ export function showAuth(redirectUri: string, onSaved?: (endpoint: EndpointName,
         label: 'Continue to OpenStreetMap',
         kind: 'primary',
         onClick: async (close, card) => {
-          const { endpoint: selected, remember } = save(card);
           const error = card.querySelector<HTMLElement>('#authError')!;
           error.hidden = true;
           try {
+            const { endpoint: selected, remember } = save(card);
             await new OAuth2(OAuth2.builtInClientId(selected), redirectUri, selected, remember).startLogin();
             close();
           } catch (reason) {
