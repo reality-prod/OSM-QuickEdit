@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OAuth2, endpoints } from '../src/api/oauth';
 
 describe('OSM OAuth2 wrapper', () => {
@@ -29,6 +29,17 @@ describe('OSM OAuth2 wrapper', () => {
   it('does not attempt a callback when the URL has no OAuth response', async () => {
     const oauth = new OAuth2(OAuth2.builtInClientId('production'), 'https://example.org/editor.html');
     await expect(oauth.handleCallback()).resolves.toBe(false);
+  });
+
+  it('uses the saved PKCE verifier to exchange a single-page callback code', async () => {
+    const oauth = new OAuth2(OAuth2.builtInClientId('production'), 'https://example.org/editor.html');
+    const auth = (oauth as unknown as { auth: { bootstrapToken: (code:string, callback:(error:Error|null)=>void)=>void } }).auth;
+    const bootstrapToken = vi.fn((_code:string, callback:(error:Error|null)=>void)=>callback(null));
+    auth.bootstrapToken = bootstrapToken;
+    window.history.replaceState({}, '', '/editor.html?code=one-time-code&state=stored-state');
+    await expect(oauth.handleCallback()).resolves.toBe(true);
+    expect(bootstrapToken).toHaveBeenCalledWith('one-time-code', expect.any(Function));
+    expect(window.location.search).toBe('');
   });
 
   it('exposes the library-managed access token', () => {

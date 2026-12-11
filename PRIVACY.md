@@ -1,19 +1,14 @@
 # Privacy
 
-QuickEdit is designed to be private by default.
+QuickEdit is a static browser application. It has no application server, user database, edit-sync service, analytics, telemetry, advertising or error-reporting endpoint.
 
-- **No accounts.** You sign in with your OpenStreetMap account via OAuth 2.0 PKCE.
-- **No telemetry.** There is no analytics, tracking, advertising or error-reporting
-  service. QuickEdit does not operate a backend that collects your edits.
-- **Local data.** Map data you download, your in-progress edits, history and
-  preferences live in your browser's memory and `localStorage` on your device.
-  `npm run clean` does not touch browser data; use your browser settings to clear it.
-- **Tokens.** Access tokens are kept in `sessionStorage` (cleared when the tab
-  closes) unless you explicitly enable "remember me". Tokens are only sent to
-  `openstreetmap.org` (or the API endpoint you selected).
-- **Third parties.** Map tiles and imagery are requested directly from the
-  providers listed in [IMAGERY.md](IMAGERY.md); those requests reveal your IP
-  address to them, as with any web map. Provider privacy policies apply.
+## Where data goes
 
-Questions: open a (non-security) discussion, or use the contacts in
-[MAINTAINERS.md](MAINTAINERS.md).
+- **Working data stays in your browser.** Downloaded OSM objects, in-progress edits, undo history and editor preferences are held in browser memory and `localStorage` on your device. QuickEdit does not upload drafts or autosaves to a QuickEdit-operated server.
+- **Uploads go directly to OpenStreetMap.** Nothing is sent as an OSM edit until you explicitly choose **Upload to OSM**. The browser then sends the changeset directly to the OSM API you selected. OSM stores accepted changesets and map edits on its own servers, as the intended destination of an OSM editor.
+- **Authentication is browser-side.** QuickEdit uses OSM OAuth 2.0 Authorization Code with PKCE. The current osm-auth library stores its access token and temporary PKCE values in browser `localStorage`, not `sessionStorage`. The token is sent directly to the selected OSM API in an Authorization header. Sign out in QuickEdit to remove the stored token.
+- **Third-party map providers.** Map tiles, labels and imagery are requested directly by your browser from the providers listed in [IMAGERY.md](IMAGERY.md). Those providers receive normal connection metadata such as your IP address; their privacy policies apply.
+
+Clearing this site's browser storage removes local drafts, preferences and the stored OAuth token. Export important work before clearing site data.
+
+QuickEdit is independent and is not operated by the OpenStreetMap Foundation. Questions: see [MAINTAINERS.md](MAINTAINERS.md).
