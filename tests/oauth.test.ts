@@ -100,7 +100,7 @@ describe('OSM OAuth2 PKCE client', () => {
     const fetchMock = vi.fn();
     const oauth = new OAuth2('test-client', 'https://example.org/editor.html', 'production', true, fetchMock);
 
-    await expect(oauth.handleCallback()).rejects.toThrow(/state mismatch/i);
+    await expect(oauth.handleCallback()).rejects.toThrow(/session expired/i);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
