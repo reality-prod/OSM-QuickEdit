@@ -36,7 +36,7 @@ semantic-ish pre-release versions (`0.2.0-alpha.1`).
 ### Added
 
 - Vendored all 352 SVG assets from iD's Font Awesome and iD sprite directories, with a matching root-filter-inverted dark-mode copy for each asset. Preset and editing-operation icons resolve from the copied source files, and the schema refresh script updates both icon sets.
-- Added JOSM-style batch preset application and shared-tag editing for multi-selection, plus one-step bulk tag changes and common-tag removal.
+- Added JOSM-style “select similar” workflows, batch preset application and shared-tag editing for multi-selection, plus one-step bulk tag changes and common-tag removal.
 - Added a four-corner area squaring operation (Q), an explicit open-line/area conversion control, and geometry-aware preset application that closes a valid open way when an area preset is chosen.
 - Feature headers and change lists use translated iD preset labels, including labels such as “Detached House”, instead of leaking raw tag values and generic OSM element types.
 - Vendored the iD Tagging Schema snapshot, including 1,608 translated searchable presets, 766 fields, categories, defaults, deprecated/discarded tags and English labels.
