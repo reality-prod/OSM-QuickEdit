@@ -35,34 +35,26 @@ semantic-ish pre-release versions (`0.2.0-alpha.1`).
 
 ### Added
 
-- Vendored all 352 SVG assets from iD's Font Awesome and iD sprite directories, with a matching root-filter-inverted dark-mode copy for each asset. Preset and editing-operation icons now resolve from the copied source files, and the schema refresh script updates both icon sets.
+- Vendored all 352 SVG assets from iD's Font Awesome and iD sprite directories, with a matching root-filter-inverted dark-mode copy for each asset. Preset and editing-operation icons resolve from the copied source files, and the schema refresh script updates both icon sets.
 - Added JOSM-style batch preset application and shared-tag editing for multi-selection, plus one-step bulk tag changes and common-tag removal.
 - Added a four-corner area squaring operation (Q), an explicit open-line/area conversion control, and geometry-aware preset application that closes a valid open way when an area preset is chosen.
-- Feature headers and change lists now use translated iD preset labels, including labels such as “Detached House”, instead of leaking raw tag values and generic OSM element types.
+- Feature headers and change lists use translated iD preset labels, including labels such as “Detached House”, instead of leaking raw tag values and generic OSM element types.
+- Vendored the iD Tagging Schema snapshot, including 1,608 translated searchable presets, 766 fields, categories, defaults, deprecated/discarded tags and English labels.
+- Added a repeatable `npm run schema:update` command to refresh the vendored schema data and all light/dark SVG assets.
+- Added a documented-shape `.env.example` template for local OAuth configuration.
 
 ### Changed
 
-- The feature picker now searches presets across point, line, area and relation geometry even when nothing is selected. A selected multi-object set filters presets to those compatible with the whole selection.
-- Sidebar selection editing now distinguishes single-feature details from multi-feature batch editing, and theme changes re-render the icon set so the correct light or inverted dark SVG is displayed.
+- The feature picker searches point, line, area and relation presets even when nothing is selected. Multi-selection filters presets to those compatible with the whole selection.
+- Sidebar selection editing distinguishes single-feature details from multi-feature batch editing. Theme changes re-render the icon set so the correct light or inverted dark SVG is displayed.
+- Presets are schema-driven rather than a hand-maintained TypeScript array. The adapter resolves translated labels, field templates, primary/optional fields, categories, geometry and search terms; exact tag matching uses a prebuilt index.
+- Removed the optional local A2A/MCP runtime, its launch configuration and npm scripts. Contributor documentation, the Rust/WASM core and editor functionality remain intact.
 
 ### Fixed
 
-- GitHub Pages builds now fall back to the checked-in local OAuth configuration when Actions secrets are unset, instead of allowing empty workflow environment variables to shadow Vite's `.env` values.
-- Automatic OSM loading now begins at zoom 14 and can recursively subdivide oversized viewport requests into smaller chunks (up to four split levels), rather than refusing to load until zoom 16.
-- Editor theme aliases now resolve through the shared design tokens instead of maintaining a second independent set of light/dark colors in `editor.css`.
-
-### Added
-
-- Vendored the iD Tagging Schema snapshot, including 1,608 translated searchable presets, 766 fields, categories, defaults, deprecated/discarded tags and English labels.
-- Standalone source SVGs copied directly from iD, with preset icon resolution and attribution for the iD/Font Awesome licenses.
-- A repeatable `npm run schema:update` command to refresh the vendored schema data and copied SVGs.
-- A documented-shape `.env.example` template for local OAuth configuration.
-
-### Changed
-
-- Presets are schema-driven instead of a hand-maintained TypeScript array. The adapter resolves translated labels, field templates, primary/optional fields, categories, geometry and search terms; exact tag matching uses a prebuilt index.
-- Removed the optional local A2A/MCP runtime, its launch configuration and npm scripts. Contributor documentation, the Rust/WASM core and editor functionality remain intact.
-
+- GitHub Pages builds fall back to the checked-in local OAuth configuration when Actions secrets are unset, instead of allowing empty workflow environment variables to shadow Vite's `.env` values.
+- Automatic OSM loading begins at zoom 14 and can recursively subdivide oversized viewport requests into smaller chunks (up to four split levels), rather than refusing to load until zoom 16.
+- Editor theme aliases resolve through the shared design tokens instead of maintaining a second independent set of light/dark colors in `editor.css`.
 
 - Initial experimental scaffold: landing page, editor shell, Violet design system and logo.
 - Typed OSM model, history and editing operations with unit tests.
