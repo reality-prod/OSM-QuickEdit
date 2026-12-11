@@ -11,7 +11,7 @@ import { addRelationMember, setTag, setTags } from '../core/operations';
 import { type Preset, applyPreset } from '../core/presets';
 import { searchGraph } from '../core/search';
 import { countBySeverity } from '../core/validation';
-import { type ElementRef, displayName } from '../core/types';
+import { type ElementRef } from '../core/types';
 import { applyDiffResult, serializeOsmDocument } from '../core/xml';
 import { findImagery } from '../imagery/sources';
 import { initCore } from '../wasm/bridge';
