@@ -33,7 +33,17 @@ semantic-ish pre-release versions (`0.2.0-alpha.1`).
 
 ## [Unreleased]
 
+### Fixed
+
+- GitHub Pages builds now fall back to the checked-in local OAuth configuration when Actions secrets are unset, instead of allowing empty workflow environment variables to shadow Vite's `.env` values.
+- Automatic OSM loading now begins at zoom 14 and can recursively subdivide oversized viewport requests into smaller chunks (up to four split levels), rather than refusing to load until zoom 16.
+- Editor theme aliases now resolve through the shared design tokens instead of maintaining a second independent set of light/dark colors in `editor.css`.
+
 ### Added
+
+- Dedicated SVG sports icons for football, basketball, tennis, baseball, volleyball, swimming, athletics and badminton, with mappings for common sports preset IDs.
+- A documented-shape `.env.example` template for local OAuth configuration.
+
 
 - Initial experimental scaffold: landing page, editor shell, Violet design system and logo.
 - Typed OSM model, history and editing operations with unit tests.
