@@ -130,6 +130,8 @@ export class OAuth2 {
       throw new Error(`OpenStreetMap authorization was denied: ${description}`);
     }
 
+    if (!code) return false;
+
     await new Promise<void>((resolve, reject) => {
       this.auth.bootstrapToken(code, (reason: Error | null) => {
         url.searchParams.delete('code'); url.searchParams.delete('state');
