@@ -37,8 +37,7 @@ pub fn point_in_polygon(point: (f64, f64), ring: &[(f64, f64)]) -> bool {
         .collect();
 
     let mut inside = false;
-    for index in 0..projected_ring.len() {
-        let a = projected_ring[index];
+    for (index, a) in projected_ring.iter().copied().enumerate() {
         let b = projected_ring[(index + 1) % projected_ring.len()];
 
         if point_segment_distance_squared(projected_point, a, b) <= 1e-12 {
@@ -87,9 +86,9 @@ pub fn simplify_polyline_indices(points: &[(f64, f64)], tolerance_m: f64) -> Vec
 
         let mut farthest = 0.0;
         let mut farthest_index = None;
-        for index in (start + 1)..end {
+        for (index, point) in projected.iter().copied().enumerate().take(end).skip(start + 1) {
             let distance = point_segment_distance_squared(
-                projected[index],
+                point,
                 projected[start],
                 projected[end],
             );
@@ -136,8 +135,8 @@ mod tests {
     fn simplify_keeps_endpoints_and_removes_near_collinear_vertices() {
         let line = [
             (0.0, 0.0),
-            (0.0000001, 0.001),
-            (0.001, 0.002),
+            (0.0003333, 0.001),
+            (0.0007, 0.002),
             (0.001, 0.003),
         ];
         let indices = simplify_polyline_indices(&line, 0.2);

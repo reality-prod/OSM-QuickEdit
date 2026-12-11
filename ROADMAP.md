@@ -40,7 +40,7 @@ Beta is a reliability milestone, not a feature-count milestone. Every gate below
 - [ ] OAuth callback and token lifecycle verified in production and dev environments with separate registered apps; add browser-level regression tests.
 - [ ] Complete a real dev-server workflow: download → edit → validate → review → upload → verify changeset → reload.
 - [ ] Client-only persistence is documented and tested: drafts, history and preferences stay in browser storage; no QuickEdit backend or edit-sync endpoint exists.
-- [ ] Rust vector-processing module (point-in-polygon, polyline simplification and geometry primitives) has TypeScript parity tests and is used by an editing tool.
+- [ ] Rust vector-processing module (point-in-polygon and polyline simplification) is used by an editing tool, with matching fixtures covered by both TypeScript and Rust unit tests.
 - [ ] GeoJSON import/export (OSM XML import/export and local autosave/restore are already in place).
 - [ ] Accessibility audit (WCAG 2.2 AA), keyboard-only editing pass, translations, docs and tutorials.
 - [ ] Performance and memory testing for large extracts and dense urban areas; cancellation and bounded loading under pan/zoom.
