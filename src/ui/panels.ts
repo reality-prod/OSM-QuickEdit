@@ -46,6 +46,7 @@ export class Sidebar {
   private content: HTMLElement;
   private presetQuery = '';
   private presetLimit = 120;
+  private showMorePresetFields = false;
   private tagView: 'list' | 'text' = 'list';
   private unsubscribe: () => void;
 
@@ -418,6 +419,7 @@ export class Sidebar {
         this.render();
         return;
       case 'preset': {
+        this.showMorePresetFields = false;
         const preset = presets.find((item) => item.id === target.dataset.id);
         if (preset) this.callbacks.onPreset(preset);
         return;
