@@ -37,6 +37,33 @@ export interface OAuthUser {
 
 type OSMAuthClient = InstanceType<typeof osmAuth> & { getAccessToken(): string; bootstrapToken(authCode: string, callback: (error: Error | null) => void): void; };
 
+/** Turn errors from osm-auth into useful, user-facing diagnostics. */
+export function oauthErrorMessage(reason: unknown): string {
+  if (reason instanceof Error && reason.message) return reason.message;
+  if (reason && typeof reason === 'object') {
+    const xhr = reason as { status?: number; statusText?: string; responseText?: string };
+    const status = typeof xhr.status === 'number' ? xhr.status : undefined;
+    let detail = '';
+    if (typeof xhr.responseText === 'string' && xhr.responseText.trim()) {
+      try {
+        const payload = JSON.parse(xhr.responseText) as { error_description?: string; error?: string; message?: string };
+        detail = payload.error_description || payload.message || payload.error || '';
+      } catch {
+        detail = xhr.responseText.trim();
+      }
+    }
+    if (status === 0) {
+      return 'Could not reach the OpenStreetMap token service. Check your connection, browser extensions, and any network or CORS blocking, then try signing in again.';
+    }
+    if (status !== undefined) {
+      const statusLabel = [status, xhr.statusText].filter(Boolean).join(' ');
+      return `OpenStreetMap sign-in failed (${statusLabel}). ${detail || 'The token service rejected or could not complete the authorization request.'}`;
+    }
+    if (detail) return detail;
+  }
+  return typeof reason === 'string' ? reason : 'OpenStreetMap sign-in failed for an unknown reason.';
+}
+
 export class OAuth2 {
   private readonly auth: OSMAuthClient;
   private listeners = new Set<() => void>();
