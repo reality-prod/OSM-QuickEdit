@@ -208,8 +208,8 @@ function discardChanges(): void {
 }
 
 function openSignIn(): void {
-  showAuth(redirectUri, (endpoint, remember) => {
-    oauth = new OAuth2(OAuth2.builtInClientId(endpoint), redirectUri, endpoint, remember);
+  showAuth(redirectUri, (endpoint) => {
+    oauth = new OAuth2(OAuth2.builtInClientId(endpoint), redirectUri, endpoint);
     api = new OsmApiClient(oauth.config, () => oauth.accessToken);
     account = undefined;
     oauth.onChange(updateAuthUi);
