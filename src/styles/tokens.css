@@ -128,3 +128,36 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Editor compatibility aliases: one token source for light and dark themes. */
+:root {
+  --bar: var(--surface);
+  --bar-2: var(--surface-2);
+  --sunk: var(--surface-3);
+  --hair: var(--line);
+  --hair-strong: var(--line-strong);
+  --tx: var(--ink-900);
+  --tx-2: var(--ink-700);
+  --tx-3: var(--ink-500);
+  --acc: var(--accent);
+  --acc-hover: var(--accent-hover);
+  --acc-soft: var(--accent-soft);
+  --acc-ring: color-mix(in srgb, var(--accent) 32%, transparent);
+  --danger: var(--error);
+  --danger-soft: var(--error-soft);
+  --r: var(--radius-sm);
+  --r-lg: var(--radius);
+  --lift: var(--shadow-sm);
+  --lift-lg: var(--shadow);
+  --panel: var(--surface);
+  --panel-solid: var(--surface);
+  --panel-line: var(--line);
+  --soft: var(--accent-soft);
+  --soft-2: var(--accent-soft);
+  --soft-line: var(--line-strong);
+  --soft-ink: var(--accent);
+  --field: var(--surface-3);
+  --hover: var(--surface-3);
+  --scrim: rgb(12 10 24 / 0.5);
+  --float-shadow: var(--shadow);
+}
