@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categories, discardedTags, deprecatedTagMappings, matchPreset, presetDefaults, presets, searchPresets } from '../src/core/presets';
+import { applyPreset, categories, discardedTags, deprecatedTagMappings, matchPreset, presetDefaults, presets, searchPresets } from '../src/core/presets';
 import { createNode } from '../src/core/types';
 import { presetIcon } from '../src/ui/icons';
 
@@ -21,6 +21,13 @@ describe('iD tagging schema adapter', () => {
   it('matches the most specific exact tag set using the tag index', () => {
     const element = createNode(-1, 0, 0, { leisure: 'pitch', sport: 'basketball' });
     expect(matchPreset(element)?.id).toBe('leisure/pitch/basketball');
+  });
+
+  it('matches wildcard schema presets without writing wildcard tag values', () => {
+    const element = createNode(-2, 0, 0, { shop: 'books' });
+    const preset = matchPreset(element);
+    expect(preset?.id).toBe('shop');
+    expect(applyPreset({}, preset!).shop).toBeUndefined();
   });
 
   it('resolves copied iD SVG assets and retains field metadata', () => {

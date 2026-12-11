@@ -44,6 +44,7 @@ interface SchemaField {
   keys?: string[];
   type?: string;
   options?: unknown[];
+  reference?: { key?: string };
   placeholder?: string;
   default?: string;
 }
@@ -98,8 +99,9 @@ function expandFieldReferences(references: string[], visited = new Set<string>()
 function normalizeField(id: string): PresetField | undefined {
   const field = schemaFields[id];
   if (!field) return undefined;
-  const key = field.key ?? field.keys?.[0];
-  if (!key) return undefined;
+  if (field.type === 'address') return undefined;
+  const key = field.key ?? field.reference?.key ?? (field.keys?.length === 1 ? field.keys[0] : undefined);
+  if (!key || key.includes('*')) return undefined;
 
   const translated = translations.fields[id] ?? {};
   const schemaOptions = (field.options ?? []).filter((option): option is string => typeof option === 'string');
@@ -114,10 +116,10 @@ function normalizeField(id: string): PresetField | undefined {
 
   const schemaType = field.type ?? 'text';
   const type: FieldType =
-    schemaType === 'check' ? 'checkbox' :
-    schemaType === 'number' ? 'number' :
-    schemaType === 'radio' || schemaType === 'access' ? 'select' :
-    schemaType === 'combo' || schemaType === 'semiCombo' || schemaType === 'manyCombo' ? 'combo' :
+    ['check', 'defaultCheck', 'onewayCheck'].includes(schemaType) ? 'checkbox' :
+    schemaType === 'number' || schemaType === 'integer' ? 'number' :
+    ['radio', 'structureRadio', 'access'].includes(schemaType) ? 'select' :
+    ['combo', 'semiCombo', 'manyCombo', 'multiCombo', 'typeCombo', 'networkCombo', 'directionalCombo'].includes(schemaType) ? 'combo' :
     'text';
 
   return {
@@ -166,13 +168,14 @@ export const presets: Preset[] = Object.entries(schemaPresets)
   .sort((a, b) => a.category.localeCompare(b.category) || a.label.localeCompare(b.label));
 
 const presetsByTag = new Map<string, Preset[]>();
+const wildcardPresetsByKey = new Map<string, Preset[]>();
 for (const preset of presets) {
   for (const [key, value] of Object.entries(preset.tags)) {
-    if (value === '*') continue;
-    const signature = `${key}=${value}`;
-    const bucket = presetsByTag.get(signature) ?? [];
+    const index = value === '*' ? wildcardPresetsByKey : presetsByTag;
+    const signature = value === '*' ? key : `${key}=${value}`;
+    const bucket = index.get(signature) ?? [];
     bucket.push(preset);
-    presetsByTag.set(signature, bucket);
+    index.set(signature, bucket);
   }
 }
 
@@ -193,13 +196,14 @@ export function matchPreset(element: OsmElement): Preset | undefined {
   const candidates = new Set<Preset>();
   for (const [key, value] of Object.entries(element.tags)) {
     for (const preset of presetsByTag.get(`${key}=${value}`) ?? []) candidates.add(preset);
+    for (const preset of wildcardPresetsByKey.get(key) ?? []) candidates.add(preset);
   }
 
   let best: Preset | undefined;
   let bestScore = 0;
   for (const preset of candidates) {
-    const entries = Object.entries(preset.tags).filter(([, value]) => value !== '*');
-    if (!entries.length || !entries.every(([key, value]) => element.tags[key] === value)) continue;
+    const entries = Object.entries(preset.tags);
+    if (!entries.length || !entries.every(([key, value]) => value === '*' ? key in element.tags : element.tags[key] === value)) continue;
     const score = entries.length;
     if (score > bestScore || (score === bestScore && preset.matchScore > (best?.matchScore ?? 0))) {
       best = preset;
@@ -212,6 +216,7 @@ export function matchPreset(element: OsmElement): Preset | undefined {
 export function applyPreset(tags: Tags, preset: Preset): Tags {
   const result = { ...tags };
   for (const [key, value] of Object.entries(preset.tags)) {
+    if (value === '*') continue;
     if (value !== 'yes' || !(key in result)) result[key] = value;
   }
   return result;
