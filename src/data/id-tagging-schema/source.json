@@ -22,5 +22,11 @@
     "svg/iD-sprite/presets/highway-residential.svg",
     "svg/iD-sprite/presets/relation.svg",
     "svg/iD-sprite/presets/other-line.svg"
-  ]
+  ],
+  "translationFile": "translations.en.min.json",
+  "translationLocale": "en",
+  "iconLicenses": {
+    "id": "ISC",
+    "fontAwesome": "CC-BY-4.0"
+  }
 }

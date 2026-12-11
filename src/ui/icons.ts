@@ -25,14 +25,6 @@ export const icons = {
   shop: wrap('<path d="M4 9 5.5 4h13L20 9M4 9v11h16V9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M10 20v-5h4v5"/>'),
   place: wrap('<path d="M12 21s7-5.7 7-11.5a7 7 0 0 0-14 0C5 15.3 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>'),
   route: wrap('<circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/>'),
-  football: wrap('<path d="m12 3 6.5 3.5 2 7-5.5 7h-6l-5.5-7 2-7L12 3Z"/><path d="m8 7 4 2 4-2M8 17l4-2 4 2M12 9v6M5 10l3 2M19 10l-3 2"/>'),
-  basketball: wrap('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c4.2 4.2 8.6 8.6 12.8 12.8M18.4 5.6C14.2 9.8 9.8 14.2 5.6 18.4"/>'),
-  tennis: wrap('<circle cx="12" cy="12" r="9"/><path d="M6 4c5 3 5 13 0 16M18 4c-5 3-5 13 0 16"/>'),
-  baseball: wrap('<circle cx="12" cy="12" r="9"/><path d="M7 5c3 3 3 11 0 14M17 5c-3 3-3 11 0 14M6 8l2 1M6 12l2 1M6 16l2 1M16 8l2-1M16 12l2-1M16 16l2-1"/>'),
-  volleyball: wrap('<path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/><path d="M12 3c-1 5 1 8 6 10M3.5 9c5-1 8 1 10 6M8 20c0-5 3-8 8-9"/>'),
-  swimming: wrap('<path d="M3 15c2-2 4-2 6 0s4 2 6 0 4-2 6 0M3 20c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><circle cx="8" cy="6" r="2"/><path d="m10 8 4 2 3-2M13 10l-3 4"/>'),
-  athletics: wrap('<circle cx="15.5" cy="4.5" r="2"/><path d="m13 8-3 4 4 2 2 5M10 12l-4 2-3 5M14 9l4 2 3-1"/>'),
-  badminton: wrap('<path d="m7 5 10 10M5 7l10 10M3 9l10 10"/><path d="M16 4c3 0 5 2 5 5l-4 4-5-5 4-4Z"/>'),
   point: wrap('<circle cx="12" cy="12" r="3.5" fill="currentColor"/><circle cx="12" cy="12" r="8"/>'),
   line: wrap('<path d="m4.5 18.5 5-8 5 4 5-8"/><circle cx="4.5" cy="18.5" r="1.8" fill="currentColor"/><circle cx="19.5" cy="6.5" r="1.8" fill="currentColor"/>'),
   area: wrap('<path d="m4 9 8-5.5 8 6-3 9.5H7L4 9Z" fill="currentColor" fill-opacity=".14"/>'),
@@ -81,15 +73,6 @@ const presetIcons: Record<string, IconName> = {
   shop: 'shop',
   'place/city': 'place',
   'route/route': 'route',
-  'leisure/pitch/soccer': 'football',
-  'leisure/pitch/football': 'football',
-  'leisure/pitch/basketball': 'basketball',
-  'leisure/pitch/tennis': 'tennis',
-  'leisure/pitch/baseball': 'baseball',
-  'leisure/pitch/volleyball': 'volleyball',
-  'leisure/swimming_pool': 'swimming',
-  'leisure/track': 'athletics',
-  'leisure/pitch/badminton': 'badminton',
 };
 
 const categoryIcons: Record<string, IconName> = {
@@ -101,11 +84,13 @@ const categoryIcons: Record<string, IconName> = {
   Shops: 'shop',
   Places: 'place',
   Relations: 'route',
-  Sports: 'football',
+  Sports: 'point',
 };
 
 const schemaIconAssets: Record<string, string> = {
   'maki-soccer': idSoccer, 'fas-futbol': idSoccer,
+  'maki-basketball': idOtherLine, 'maki-baseball': idOtherLine, 'maki-volleyball': idOtherLine, 'maki-badminton': idOtherLine,
+  'maki-tennis': idTableTennis, 'maki-athletics': idRunning, 'maki-track': idRunning,
   'fas-running': idRunning, 'maki-running': idRunning,
   'maki-swimming': idPool, 'maki-swimming-pool': idPool,
   'fas-swimming-pool': idPool, 'fas-swimmer': idSwimmer,

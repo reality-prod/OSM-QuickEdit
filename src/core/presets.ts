@@ -21,6 +21,7 @@ export interface Preset {
   geometry: Array<'node' | 'way' | 'relation' | 'area'>;
   tags: Tags;
   fields: PresetField[];
+  moreFields: PresetField[];
   terms: string[];
   matchScore: number;
 }
