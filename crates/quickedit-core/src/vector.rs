@@ -45,8 +45,7 @@ pub fn point_in_polygon(point: (f64, f64), ring: &[(f64, f64)]) -> bool {
         }
 
         if (a.1 > projected_point.1) != (b.1 > projected_point.1) {
-            let crossing_x =
-                (b.0 - a.0) * (projected_point.1 - a.1) / (b.1 - a.1) + a.0;
+            let crossing_x = (b.0 - a.0) * (projected_point.1 - a.1) / (b.1 - a.1) + a.0;
             if projected_point.0 < crossing_x {
                 inside = !inside;
             }
@@ -86,12 +85,14 @@ pub fn simplify_polyline_indices(points: &[(f64, f64)], tolerance_m: f64) -> Vec
 
         let mut farthest = 0.0;
         let mut farthest_index = None;
-        for (index, point) in projected.iter().copied().enumerate().take(end).skip(start + 1) {
-            let distance = point_segment_distance_squared(
-                point,
-                projected[start],
-                projected[end],
-            );
+        for (index, point) in projected
+            .iter()
+            .copied()
+            .enumerate()
+            .take(end)
+            .skip(start + 1)
+        {
+            let distance = point_segment_distance_squared(point, projected[start], projected[end]);
             if distance > farthest {
                 farthest = distance;
                 farthest_index = Some(index);
@@ -119,12 +120,7 @@ mod tests {
 
     #[test]
     fn point_in_polygon_handles_inside_outside_and_boundary() {
-        let ring = [
-            (0.0, 0.0),
-            (0.0, 0.01),
-            (0.01, 0.01),
-            (0.01, 0.0),
-        ];
+        let ring = [(0.0, 0.0), (0.0, 0.01), (0.01, 0.01), (0.01, 0.0)];
         assert!(point_in_polygon((0.005, 0.005), &ring));
         assert!(!point_in_polygon((0.02, 0.005), &ring));
         assert!(point_in_polygon((0.0, 0.005), &ring));
@@ -143,9 +139,6 @@ mod tests {
         assert_eq!(indices.first(), Some(&0));
         assert_eq!(indices.last(), Some(&3));
         assert_eq!(indices, vec![0, 2, 3]);
-        assert_eq!(
-            simplify_polyline_indices(&line, 0.0),
-            vec![0, 1, 2, 3]
-        );
+        assert_eq!(simplify_polyline_indices(&line, 0.0), vec![0, 1, 2, 3]);
     }
 }
