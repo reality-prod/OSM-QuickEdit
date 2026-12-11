@@ -5,8 +5,12 @@
 import { config } from '../config';
 
 export type EndpointName = 'production' | 'development';
-export interface OAuthEndpoints { name: string; authorization: string; token: string; api: string; }
-
+export interface OAuthEndpoints {
+  name: string;
+  authorization: string;
+  token: string;
+  api: string;
+}
 export const endpoints: Record<EndpointName, OAuthEndpoints> = {
   production: {
     name: 'OpenStreetMap',
@@ -21,7 +25,6 @@ export const endpoints: Record<EndpointName, OAuthEndpoints> = {
     api: 'https://master.apis.dev.openstreetmap.org/api/0.6',
   },
 };
-
 interface OAuthTransaction {
   state: string;
   verifier: string;
@@ -30,11 +33,16 @@ interface OAuthTransaction {
   endpoint: EndpointName;
   remember: boolean;
 }
-interface TokenResponse { access_token?: string; error?: string; error_description?: string; }
+interface TokenResponse {
+  access_token?: string;
+  error?: string;
+  error_description?: string;
+}
 
 const TRANSACTION_PREFIX = 'quickedit.oauth.transaction.';
 const TOKEN_PREFIX = 'quickedit.oauth.token.';
 const REMEMBER_KEY = 'quickedit.oauth.remember';
+const ENDPOINT_KEY = 'quickedit.oauth.endpoint';
 const SCOPES = 'read_prefs write_api';
 
 function base64Url(bytes: Uint8Array): string {
@@ -62,10 +70,33 @@ function storageRemove(storage: Storage, key: string): void {
   try { storage.removeItem(key); } catch { /* Storage may be unavailable. */ }
 }
 
-type OSMAuthClient = InstanceType<typeof osmAuth> & { getAccessToken(): string; bootstrapToken(authCode: string, callback: (error: Error | null) => void): void; };
+/** Turn browser transport errors, including legacy XHR objects, into readable diagnostics. */
+export function oauthErrorMessage(reason: unknown): string {
+  if (reason instanceof Error && reason.message) return reason.message;
+  if (reason && typeof reason === 'object') {
+    const xhr = reason as { status?: number; statusText?: string; responseText?: string; message?: string };
+    let detail = '';
+    if (typeof xhr.responseText === 'string' && xhr.responseText.trim()) {
+      try {
+        const body = JSON.parse(xhr.responseText) as TokenResponse & { message?: string };
+        detail = body.error_description || body.message || body.error || '';
+      } catch { detail = xhr.responseText.trim(); }
+    }
+    if (typeof xhr.status === 'number') {
+      if (xhr.status === 0) return 'Could not reach the OpenStreetMap token service. Check your connection, browser extensions, and network or CORS settings, then try again.';
+      const status = [xhr.status, xhr.statusText].filter(Boolean).join(' ');
+      return `OpenStreetMap sign-in failed (${status}). ${detail || 'The token service rejected the authorization request.'}`;
+    }
+    if (detail) return detail;
+    if (typeof xhr.message === 'string' && xhr.message) return xhr.message;
+    return 'The browser could not complete the OpenStreetMap sign-in request. Check your connection and browser privacy settings, then try again.';
+  }
+  return typeof reason === 'string' && reason ? reason : 'OpenStreetMap sign-in failed for an unknown reason.';
+}
 
 export class OAuth2 {
   private listeners = new Set<() => void>();
+
   constructor(
     readonly clientId: string,
     readonly redirectUri: string,
@@ -86,16 +117,16 @@ export class OAuth2 {
     return OAuth2.builtInClientId(endpoint) !== '';
   }
   static savedEndpoint(): EndpointName {
-    return (storageRead(localStorage, 'quickedit.oauth.endpoint') || storageRead(sessionStorage, 'quickedit.oauth.endpoint')) === 'development'
-      ? 'development'
-      : 'production';
+    const value = storageRead(localStorage, ENDPOINT_KEY) || storageRead(sessionStorage, ENDPOINT_KEY);
+    return value === 'development' ? 'development' : 'production';
   }
   static saveEndpoint(endpoint: EndpointName): void {
-    try { storageWrite(localStorage, 'quickedit.oauth.endpoint', endpoint); }
-    catch { storageWrite(sessionStorage, 'quickedit.oauth.endpoint', endpoint); }
+    try { storageWrite(localStorage, ENDPOINT_KEY, endpoint); }
+    catch { storageWrite(sessionStorage, ENDPOINT_KEY, endpoint); }
   }
   static savedRemember(): boolean {
-    return (storageRead(localStorage, REMEMBER_KEY) || storageRead(sessionStorage, REMEMBER_KEY)) !== 'false';
+    const value = storageRead(localStorage, REMEMBER_KEY) || storageRead(sessionStorage, REMEMBER_KEY);
+    return value !== 'false';
   }
   static saveRemember(remember: boolean): void {
     try { storageWrite(localStorage, REMEMBER_KEY, String(remember)); }
@@ -107,7 +138,7 @@ export class OAuth2 {
   }
   private emit(): void { for (const listener of this.listeners) listener(); }
 
-  /** Begin an OAuth 2.0 Authorization Code redirect using PKCE/S256. */
+  /** Begin OAuth Authorization Code flow using PKCE/S256. */
   async startLogin(): Promise<void> {
     if (!globalThis.isSecureContext || !globalThis.crypto?.subtle) {
       throw new Error('OpenStreetMap sign-in requires a secure browser context. Use the HTTPS site or http://127.0.0.1 for local development.');
@@ -155,19 +186,72 @@ export class OAuth2 {
       cleanUrl();
       throw new Error(`OpenStreetMap authorization was denied: ${description}`);
     }
+    const rawTransaction = transactionKey ? storageRead(sessionStorage, transactionKey) : null;
+    if (transactionKey) storageRemove(sessionStorage, transactionKey);
+    if (!rawTransaction) {
+      cleanUrl();
+      throw new Error('The sign-in session expired or could not be verified. Start sign-in again.');
+    }
+    let transaction: OAuthTransaction;
+    try { transaction = JSON.parse(rawTransaction) as OAuthTransaction; }
+    catch {
+      cleanUrl();
+      throw new Error('The saved sign-in session is invalid. Start sign-in again.');
+    }
+    if (!transaction.state || returnedState !== transaction.state) {
+      cleanUrl();
+      throw new Error('OpenStreetMap sign-in could not be verified (state mismatch). Start sign-in again.');
+    }
+    if (transaction.clientId !== this.clientId || transaction.redirectUri !== this.redirectUri || transaction.endpoint !== this.endpoint) {
+      cleanUrl();
+      throw new Error('The sign-in settings changed before authorization completed. Start sign-in again.');
+    }
+    if (!code) {
+      cleanUrl();
+      throw new Error('OpenStreetMap did not return an authorization code. Start sign-in again.');
+    }
 
-    if (!code) return false;
-
-    await new Promise<void>((resolve, reject) => {
-      this.auth.bootstrapToken(code, (reason: Error | null) => {
-        url.searchParams.delete('code'); url.searchParams.delete('state');
-        url.searchParams.delete('error'); url.searchParams.delete('error_description');
-        window.history.replaceState({}, '', url.toString());
-        if (reason) { reject(reason); return; }
-        this.emit(); resolve();
+    try {
+      const body = new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: transaction.redirectUri,
+        client_id: transaction.clientId,
+        code_verifier: transaction.verifier,
       });
-    });
-    return true;
+      let response: Response;
+      try {
+        response = await this.fetchImpl(this.config.token, {
+          method: 'POST',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: body.toString(),
+        });
+      } catch {
+        throw new Error('Could not connect to the OpenStreetMap token service. Check your internet connection, browser extensions, and network or CORS settings.');
+      }
+      const responseData: unknown = await response.json().catch(() => ({}));
+      const payload: TokenResponse = responseData && typeof responseData === 'object' ? responseData as TokenResponse : {};
+      if (!response.ok) {
+        const detail = payload.error_description || payload.error || response.statusText || 'The token service rejected the request.';
+        throw new Error(`OpenStreetMap sign-in failed (${response.status}). ${detail}`);
+      }
+      if (!payload.access_token) throw new Error('OpenStreetMap returned an invalid token response. No access token was included.');
+
+      const key = TOKEN_PREFIX + this.endpoint;
+      if (transaction.remember) {
+        try { storageWrite(localStorage, key, payload.access_token); }
+        catch { storageWrite(sessionStorage, key, payload.access_token); }
+        storageRemove(sessionStorage, key);
+      } else {
+        storageWrite(sessionStorage, key, payload.access_token);
+        storageRemove(localStorage, key);
+      }
+      OAuth2.saveRemember(transaction.remember);
+      this.emit();
+      return true;
+    } finally {
+      cleanUrl();
+    }
   }
 
   logout(): void {
