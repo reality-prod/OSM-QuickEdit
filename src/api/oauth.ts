@@ -108,13 +108,21 @@ export class OAuth2 {
     return OAuth2.builtInClientId(endpoint) !== '';
   }
   static savedEndpoint(): EndpointName {
-    return storageRead(localStorage, 'quickedit.oauth.endpoint') === 'development' ? 'development' : 'production';
+    return (storageRead(localStorage, 'quickedit.oauth.endpoint') || storageRead(sessionStorage, 'quickedit.oauth.endpoint')) === 'development'
+      ? 'development'
+      : 'production';
   }
   static saveEndpoint(endpoint: EndpointName): void {
-    storageWrite(localStorage, 'quickedit.oauth.endpoint', endpoint);
+    try { storageWrite(localStorage, 'quickedit.oauth.endpoint', endpoint); }
+    catch { storageWrite(sessionStorage, 'quickedit.oauth.endpoint', endpoint); }
   }
-  static savedRemember(): boolean { return storageRead(localStorage, REMEMBER_KEY) !== 'false'; }
-  static saveRemember(remember: boolean): void { storageWrite(localStorage, REMEMBER_KEY, String(remember)); }
+  static savedRemember(): boolean {
+    return (storageRead(localStorage, REMEMBER_KEY) || storageRead(sessionStorage, REMEMBER_KEY)) !== 'false';
+  }
+  static saveRemember(remember: boolean): void {
+    try { storageWrite(localStorage, REMEMBER_KEY, String(remember)); }
+    catch { storageWrite(sessionStorage, REMEMBER_KEY, String(remember)); }
+  }
   onChange(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
@@ -219,8 +227,14 @@ export class OAuth2 {
       if (!payload.access_token) throw new Error('OpenStreetMap returned an invalid token response. No access token was included.');
 
       const key = TOKEN_PREFIX + this.endpoint;
-      storageWrite(transaction.remember ? localStorage : sessionStorage, key, payload.access_token);
-      storageRemove(transaction.remember ? sessionStorage : localStorage, key);
+      if (transaction.remember) {
+        try { storageWrite(localStorage, key, payload.access_token); }
+        catch { storageWrite(sessionStorage, key, payload.access_token); }
+        storageRemove(sessionStorage, key);
+      } else {
+        storageWrite(sessionStorage, key, payload.access_token);
+        storageRemove(localStorage, key);
+      }
       OAuth2.saveRemember(transaction.remember);
       this.emit();
       return true;
