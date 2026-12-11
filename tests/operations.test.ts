@@ -11,7 +11,7 @@ import {
   setTag,
   setTags,
   splitWay,
-  squareWay,
+  squareWay, simplifyWay,
 } from '../src/core/operations';
 import { createNode, createWay } from '../src/core/types';
 
@@ -69,6 +69,17 @@ describe('editing operations', () => {
     expect(way.tags.building).toBe('house');
     const points = graph.wayNodes(way);
     expect(points).toHaveLength(5);
+  });
+
+  it('simplifies an open way while preserving shared nodes', () => {
+    const graph = Graph.from([
+      createNode(1, 0, 0), createNode(2, 0.000001, 0.001), createNode(3, 0, 0.002),
+      createNode(4, 0, 0.003), createNode(5, 0.001, 0.002),
+      createWay(10, [1, 2, 3, 4], { highway: 'path' }), createWay(11, [3, 5], { highway: 'service' }),
+    ]);
+    expect(simplifyWay(graph, 10, [0, 3])).toBe(true);
+    expect(graph.way(10)!.nodes).toEqual([1, 3, 4]);
+    expect(graph.way(11)!.nodes).toEqual([3, 5]);
   });
 
   it('duplicates elements and adds relation members', () => {

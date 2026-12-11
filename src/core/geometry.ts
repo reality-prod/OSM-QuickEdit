@@ -89,3 +89,29 @@ export function formatArea(squareMetres: number): string {
     ? `${Math.round(squareMetres)} m²`
     : `${(squareMetres / 10_000).toFixed(2)} ha`;
 }
+
+/** Point-in-polygon test in WGS84 coordinates. Boundary points count as inside. */
+export function pointInPolygon(point:{lat:number;lon:number},ring:Array<{lat:number;lon:number}>):boolean{
+ if(ring.length<3||!Number.isFinite(point.lat)||!Number.isFinite(point.lon))return false;
+ const meanLat=ring.reduce((s,p)=>s+p.lat,0)/ring.length,scale=Math.cos(toRad(meanLat))*EARTH_RADIUS_M,origin=ring[0];
+ const project=(p:{lat:number;lon:number})=>({x:toRad(p.lon-origin.lon)*scale,y:toRad(p.lat-origin.lat)*EARTH_RADIUS_M});
+ const p=project(point),poly=ring.map(project);let inside=false;
+ for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length],dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy;
+  const t=len<=Number.EPSILON?0:Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/len));
+  if(Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)<=1e-6)return true;
+  if((a.y>p.y)!==(b.y>p.y)&&p.x<((b.x-a.x)*(p.y-a.y))/(b.y-a.y)+a.x)inside=!inside;
+ }return inside;
+}
+/** Ramer-Douglas-Peucker simplification. Returns retained original point indices. */
+export function simplifyPolylineIndices(points:Array<{lat:number;lon:number}>,toleranceMeters:number):number[]{
+ const n=points.length;if(n<=2||!Number.isFinite(toleranceMeters)||toleranceMeters<=0)return points.map((_,i)=>i);
+ const meanLat=points.reduce((s,p)=>s+p.lat,0)/n,scale=Math.cos(toRad(meanLat))*EARTH_RADIUS_M,origin=points[0];
+ const projected=points.map(p=>({x:toRad(p.lon-origin.lon)*scale,y:toRad(p.lat-origin.lat)*EARTH_RADIUS_M}));
+ const keep=new Array<boolean>(n).fill(false);keep[0]=true;keep[n-1]=true;
+ const dist2=(p:{x:number;y:number},a:{x:number;y:number},b:{x:number;y:number})=>{const dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy,t=len<=Number.EPSILON?0:Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/len));return(p.x-a.x-t*dx)**2+(p.y-a.y-t*dy)**2;};
+ const stack:Array<[number,number]>=[[0,n-1]],threshold=toleranceMeters*toleranceMeters;
+ while(stack.length){const [start,end]=stack.pop()!;if(end<=start+1)continue;let farthest=0,index=-1;
+  for(let i=start+1;i<end;i++){const d=dist2(projected[i],projected[start],projected[end]);if(d>farthest){farthest=d;index=i;}}
+  if(farthest>threshold&&index>=0){keep[index]=true;stack.push([start,index],[index,end]);}
+ }return keep.flatMap((v,i)=>v?[i]:[]);
+}

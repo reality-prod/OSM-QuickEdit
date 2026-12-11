@@ -1,12 +1,12 @@
 import L from 'leaflet';
 import type { EditorState } from '../core/state';
-import { addNode, addVertexToWay, deleteElement, insertNodeInWay, mergeNodes, mergeWays, moveNode, reverseWay, splitWay, squareWay } from '../core/operations';
+import { addNode, addVertexToWay, deleteElement, insertNodeInWay, mergeNodes, mergeWays, moveNode, reverseWay, simplifyWay, splitWay, squareWay } from '../core/operations';
 import { type Bounds, type ElementRef, type OsmId, type OsmNode, type OsmWay, elementKey } from '../core/types';
 import { type Draft, type DraftPoint, canFinish, commitDraft, findContinuable, isDraftValid, isSameDraftPoint } from '../core/drawing';
 import { type Hit, type HitOptions, type Midpoint, type Pt, hitTest, midpointsOf } from '../core/hit';
 import { haversine } from '../core/geometry';
 import { findImagery, imageryUsedLabel, tileUrl, type ImagerySource } from '../imagery/sources';
-import { areaSquareMeters, lengthMeters } from '../wasm/bridge';
+import { areaSquareMeters, lengthMeters, simplifyPolyline } from '../wasm/bridge';
 import { buildLabels } from './labels';
 import { VERTEX_ZOOM, classifyWay, zoomScale } from './style';
 import { icons, idIcon } from './icons';
@@ -58,7 +58,7 @@ export interface DrawInfo {
 }
 
 export interface EditAction {
-  id: 'zoom' | 'continue' | 'split' | 'reverse' | 'merge' | 'copy' | 'delete' | 'square';
+  id: 'zoom' | 'continue' | 'split' | 'reverse' | 'merge' | 'copy' | 'delete' | 'square' | 'simplify';
   label: string;
   icon: string;
   key?: string;
@@ -840,6 +840,17 @@ export class EditorMap {
       actions.push({ id: 'reverse', label: 'Reverse direction', icon: idIcon('iD-sprite/operations/operation-reverse.svg'), key: 'R', run: () => void this.reverseSelected() });
     }
     if (this.mergeCandidates()) actions.push({ id: 'merge', label: 'Merge lines', icon: idIcon('iD-sprite/operations/operation-merge.svg'), key: 'M', run: () => void this.mergeSelected() });
+    const simplifyTargets = refs.filter((ref) => {
+      if (ref.type !== 'way') return false;
+      const way = this.state.graph.way(ref.id);
+      return Boolean(way && !this.state.graph.isClosed(way) && way.nodes.length > 2);
+    });
+    if (simplifyTargets.length) actions.push({
+      id: 'simplify',
+      label: simplifyTargets.length > 1 ? `Simplify ${simplifyTargets.length} lines` : 'Simplify line',
+      icon: idIcon('iD-sprite/operations/operation-simplify.svg'),
+      run: () => this.simplifySelected(),
+    });
     const squareTargets = refs.filter((ref) => {
       if (ref.type !== 'way') return false;
       const way = this.state.graph.way(ref.id);
@@ -903,6 +914,22 @@ export class EditorMap {
       for (const ref of refs) if (squareWay(graph, ref.id)) count++;
     });
     if (count) this.callbacks.onMessage(count === 1 ? 'Squared the area corners.' : `Squared ${count} area footprints.`);
+    return count > 0;
+  }
+
+  simplifySelected(toleranceMeters = 2): boolean {
+    const refs = this.state.selectedRefs.filter((ref) => ref.type === 'way');
+    let count = 0;
+    this.state.perform('Simplify line geometry', (graph) => {
+      for (const ref of refs) {
+        const way = graph.way(ref.id);
+        if (!way || graph.isClosed(way)) continue;
+        const points = way.nodes.map((id) => graph.node(id)).filter((node): node is OsmNode => Boolean(node));
+        if (points.length !== way.nodes.length) continue;
+        if (simplifyWay(graph, ref.id, simplifyPolyline(points, toleranceMeters))) count++;
+      }
+    });
+    this.callbacks.onMessage(count ? (count === 1 ? 'Simplified the line while keeping shared nodes.' : `Simplified ${count} lines while keeping shared nodes.`) : 'No vertices could be safely removed at this tolerance.');
     return count > 0;
   }
 
